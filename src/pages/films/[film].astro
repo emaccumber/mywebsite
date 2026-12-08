@@ -37,16 +37,17 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
     {film.type === 'mux' ? (
       <div class="film-page-wrapper">
         <div class="film-player-wrapper">
-          <mux-player
-            class="film-player"
-            style={`aspect-ratio: ${film.aspectRatio || '16 / 9'}`}
-            disable-tracking
-            playback-id={film.muxPlaybackId}
-            metadata-video-title={film.name}
-            accent-color="#ffffff"
-            primary-color="#ffffff"
-            secondary-color="transparent"
-          ></mux-player>
+          <div class="film-frame" style={`aspect-ratio: ${film.aspectRatio || '16 / 9'}`}>
+            <mux-player
+              class="film-player"
+              disable-tracking
+              playback-id={film.muxPlaybackId}
+              metadata-video-title={film.name}
+              accent-color="#ffffff"
+              primary-color="#ffffff"
+              secondary-color="transparent"
+            ></mux-player>
+          </div>
 
           {film.description && (
             <div class="film-description">
@@ -102,14 +103,18 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
     width: 100%;
   }
 
-  /* aspect-ratio is set inline from the film's aspectRatio */
+  /* aspect-ratio is set inline from the film's aspectRatio. The player fills this frame
+     rather than carrying the ratio itself: Safari doesn't size the player's inner layers
+     from a ratio-only height, which left a thin black bar above the video */
+  .film-frame {
+    position: relative;
+  }
+
   .film-player {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    display: block;
-    /* Keep the player exactly at its aspect ratio: in Safari the player's line box could
-       make it a few pixels taller, leaving thin black bars above and below the video */
-    line-height: 0;
-    min-height: 0;
+    height: 100%;
     /* Hide extra controls; keep play, time, volume, quality menu and fullscreen */
     --seek-backward-button: none;
     --seek-forward-button: none;
