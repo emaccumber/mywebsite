@@ -1,15 +1,21 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { Picture } from 'astro:assets';
+import { Picture, inferRemoteSize } from 'astro:assets';
 import { films, getFilmThumbnail, getFilmPoster } from '../data/films.js';
 
 const pageTitle = "Films";
 
 // Transform film data for display
-const filmsWithThumbnails = films.map(film => ({
-  ...film,
-  thumbnail: getFilmThumbnail(film.slug),
-  poster: getFilmPoster(film.slug),
+const filmsWithThumbnails = await Promise.all(films.map(async film => {
+  const poster = getFilmPoster(film.slug);
+  // Read the poster's shape at build time so the hover video's space is reserved before it loads
+  const ratio = await inferRemoteSize(poster).then(({ width, height }) => `${width} / ${height}`, () => undefined);
+  return {
+    ...film,
+    thumbnail: getFilmThumbnail(film.slug),
+    poster,
+    ratio,
+  };
 }));
 ---
 
@@ -17,7 +23,7 @@ const filmsWithThumbnails = films.map(film => ({
 	<div class="films-grid">
 		{filmsWithThumbnails.map((film, index) => (
 			<a href={`/films/${film.slug}/`} class="film-card">
-				<div class="film-thumbnail-container">
+				<div class="film-thumbnail-container" style={film.ratio && `--ratio: ${film.ratio}`}>
 					<Picture
 						class="film-thumbnail-image"
 						src={film.poster}
@@ -90,6 +96,12 @@ const filmsWithThumbnails = films.map(film => ({
 		pointer-events: auto;
 	}
 
+	/* --ratio sizes the video before its poster loads; falls back to auto without it */
+	.film-thumbnail-video {
+		width: min(100%, calc(300px * var(--ratio)));
+		aspect-ratio: var(--ratio);
+	}
+
 	.film-title {
 		margin: 0.5rem 0 0 0;
 		font-size: 1rem;
@@ -106,6 +118,10 @@ const filmsWithThumbnails = films.map(film => ({
 
 		.film-thumbnail-container {
 			height: 250px;
+		}
+
+		.film-thumbnail-video {
+			width: min(100%, calc(250px * var(--ratio)));
 		}
 	}
 

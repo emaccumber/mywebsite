@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GalleryNav from '../../components/GalleryNav.astro';
+import { inferRemoteSize } from 'astro:assets';
 import { films, getMovingAlbumBaseUrl, getMovingAlbumPoster } from '../../data/films.js';
 
 export async function getStaticPaths() {
@@ -27,9 +28,22 @@ export async function getStaticPaths() {
         }
       }
 
+      // Read each clip's shape from its poster at build time so its space is reserved before it loads
+      let videoRatios = [];
+      if (film.type === 'moving-album') {
+        videoRatios = await Promise.all(film.videos.map(async (_, i) => {
+          try {
+            const { width, height } = await inferRemoteSize(getMovingAlbumPoster(film.slug, i + 1));
+            return `${width} / ${height}`;
+          } catch {
+            return undefined;
+          }
+        }));
+      }
+
       return {
         params: { film: film.slug },
-        props: { film, videoWidth, videoHeight }
+        props: { film, videoWidth, videoHeight, videoRatios }
       };
     })
   );
@@ -37,7 +51,7 @@ export async function getStaticPaths() {
   return paths;
 }
 
-const { film, videoWidth, videoHeight } = Astro.props;
+const { film, videoWidth, videoHeight, videoRatios } = Astro.props;
 const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) : null;
 ---
 
@@ -65,7 +79,7 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
       </div>
     ) : (
       <div class="moving-album-container">
-        <div class="video-viewer">
+        <div class="video-viewer" style={videoRatios[0] && `--ratio: ${videoRatios[0]}`}>
           {film.videos.map((video, index) => (
             <video
               class={`video-item ${index === 0 ? 'active' : ''}`}
@@ -150,8 +164,10 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
   .video-item {
     max-width: 100%;
     max-height: 70vh;
-    width: auto;
+    /* --ratio (set per clip on .video-viewer) sizes the box before the video loads; falls back to auto without it */
+    width: min(100%, calc(70vh * var(--ratio)));
     height: auto;
+    aspect-ratio: var(--ratio);
     cursor: default;
     user-select: none;
     display: none;
@@ -167,7 +183,8 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
   .caption {
     position: absolute;
     bottom: -1.4rem;
-    right: 0;
+    /* Line up with the video's right edge (right: 0 if --ratio is missing) */
+    right: calc((100% - min(100%, 70vh * var(--ratio, 100))) / 2);
     font-size: 0.8rem;
     color: var(--text-secondary);
     min-height: 1rem;
@@ -181,7 +198,7 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
 </style>
 
 {film.type === 'moving-album' && (
-  <script define:vars={{ baseUrl, totalVideos: film.videos.length, videos: film.videos }}>
+  <script define:vars={{ baseUrl, totalVideos: film.videos.length, videos: film.videos, videoRatios }}>
     const SCRUB_THROTTLE_MS = 50; // Mouse scrub update interval
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -194,10 +211,6 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
       let isHovering = false;
       let activeVideo = videoElements[0];
       let loadedVideos = new Set(); // Track which videos have full data loaded
-
-      function getCurrentVideo() {
-        return document.querySelector('.video-item.active');
-      }
 
       // Load a video's full data
       function loadVideo(index) {
@@ -227,6 +240,7 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
         newVideo.style.display = ''; // Reset any inline styles
         activeVideo = newVideo;
         currentIndex = index;
+        newVideo.parentElement.style.setProperty('--ratio', videoRatios[index - 1] || '');
         
         // Update caption
         const videoCaption = videos[index - 1]?.caption || '';
@@ -249,24 +263,9 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
         loadVideo(index - 1);
         loadVideo(index + 1);
         
-        // Position elements for new video
-        positionElements();
-        
         // Autoplay when switching videos
         newVideo.currentTime = 0;
         playVideo(newVideo);
-      }
-
-      function positionElements() {
-        const video = getCurrentVideo();
-        if (!video) return;
-        
-        const videoRect = video.getBoundingClientRect();
-        const viewerRect = video.parentElement.getBoundingClientRect();
-        
-        // Position caption to right edge of video
-        const rightOffset = viewerRect.right - videoRect.right;
-        caption.style.right = rightOffset + 'px';
       }
 
       // Play unless the pointer is holding the clip or it has reached the end
@@ -274,12 +273,6 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
         if (isHovering || video.currentTime >= video.duration) return;
         video.play().catch(err => console.log('Autoplay failed:', err));
       }
-
-      // Position elements after videos load
-      videoElements.forEach(video => {
-        video.addEventListener('loadedmetadata', positionElements);
-      });
-      window.addEventListener('resize', positionElements);
 
       // Desktop: hovering pauses the clip like a hand on a DJ wheel,
       // moving left/right scrubs relative to the current frame, leaving resumes
@@ -334,12 +327,8 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
         }
       });
 
-      // Initial setup
-      positionElements();
-
       // Load first video fully once metadata is ready, then preload next
       activeVideo.addEventListener('loadedmetadata', () => {
-        positionElements();
         loadVideo(1);
         loadVideo(2);
       }, { once: true });
