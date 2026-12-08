@@ -199,45 +199,6 @@ main.full-viewport {
 </BaseLayout>
 ```
 
-## Vimeo Embedding Best Practices
-
-### Privacy-First Embedding
-- Use `?dnt=1` parameter to disable tracking
-- Add additional parameters for clean embed:
-  - `&color=ffffff` - Set player controls color
-  - `&title=0` - Hide video title
-  - `&byline=0` - Hide author byline
-  - `&portrait=0` - Hide author portrait
-
-### Responsive Video Container
-```css
-.video-container {
-  position: relative;
-  padding-bottom: 56.25%; /* 16:9 aspect ratio */
-  height: 0;
-  overflow: hidden;
-}
-.video-container iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-}
-```
-
-### Security Attributes
-```html
-<iframe 
-  src="https://player.vimeo.com/video/ID?dnt=1"
-  frameborder="0"
-  allow="autoplay; fullscreen; picture-in-picture"
-  allowfullscreen
-></iframe>
-```
-
-Source: Vimeo Help Center & GDPR Compliance Best Practices
-
 ## HTML5 Video Poster Images
 
 ### Native Poster Attribute
@@ -286,3 +247,19 @@ const optimizedPoster = await getImage({
 - Ensure remote image domains are configured in astro.config.mjs
 
 Source: MDN Web Docs - HTML Video Element, Astro Docs - Images
+
+## Mux Player (Web)
+
+- Install: `npm install @mux/mux-player`, then `import '@mux/mux-player'` registers the `<mux-player>` web component
+- Usage: `<mux-player playback-id="ID" metadata-video-title="Title"></mux-player>`
+- Colors: `accent-color`, `primary-color` (icons), `secondary-color` (control bar background)
+- Privacy: `disable-tracking` turns off Mux Data analytics entirely (`disable-cookies` only stops its cookies)
+- Domain restriction: needs a signed playback ID plus a JWT (`playback_restriction_id` claim, passed as `playback-token`) that expires; restrictions are created via API only. Not practical for a static site.
+- Aspect ratio: set with CSS, e.g. `style="aspect-ratio: 16 / 9; width: 100%"`
+- Hide individual controls of the default theme with CSS vars set to `none`: `--seek-backward-button`, `--seek-forward-button`, `--playback-rate-button`, `--pip-button`, `--cast-button`, `--airplay-button` (also `--rendition-menu-button`, `--captions-button`, etc.). The `minimal` theme has no quality menu.
+- Themes: `theme="minimal" | "microvideo" | "classic"`, each needs `import '@mux/mux-player/themes/<name>'`; built on Media Chrome, so custom themes are possible
+- Poster: `poster="url"` or `thumbnail-time="seconds"`. Without either, the player uses image.mux.com/{PLAYBACK_ID}/thumbnail, which is the asset's default thumbnail: the middle of the video unless `thumbnail_time` is set on the asset (PATCH https://api.mux.com/video/v1/assets/{ASSET_ID} with `{"thumbnail_time": seconds}`; asset must be ready; applies to all playback IDs)
+- CSS parts: style controls from outside with `mux-player::part(...)`, e.g. `::part(center play button)`; the large-screen pre-play button is `::part(center play button pre-play)`. Parts may need retesting after upgrades
+- Note: Mux says Mux Player for Web is in maintenance mode (Video.js recommended for new projects)
+
+Source: https://www.mux.com/docs/guides/mux-player-web, https://www.mux.com/docs/guides/set-a-default-thumbnail, https://www.mux.com/docs/guides/get-images-from-a-video, https://www.mux.com/docs/guides/player-customize-look-and-feel, https://www.mux.com/docs/guides/player-themes
