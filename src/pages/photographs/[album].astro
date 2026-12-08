@@ -1,19 +1,31 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GalleryNav from '../../components/GalleryNav.astro';
-import { Image } from 'astro:assets';
+import { Image, inferRemoteSize } from 'astro:assets';
 import { albums } from '../../data/albums.js';
 
 export async function getStaticPaths() {
-  return albums.map(album => ({
-    params: { album: album.slug },
-    props: {
-      albumName: album.slug,
-      displayName: album.name,
-      totalPhotos: album.photos.length,
-      photos: album.photos,
-      albumDescription: album.albumDescription
-    }
+  return Promise.all(albums.map(async album => {
+    const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photographs/${album.slug}`;
+    // Read each photo's shape at build time so its space is reserved before it loads
+    const photos = await Promise.all(album.photos.map(async (photo, i) => {
+      try {
+        const { width, height } = await inferRemoteSize(`${baseUrl}/${i + 1}.webp`);
+        return { ...photo, ratio: `${width} / ${height}` };
+      } catch {
+        return photo;
+      }
+    }));
+    return {
+      params: { album: album.slug },
+      props: {
+        albumName: album.slug,
+        displayName: album.name,
+        totalPhotos: album.photos.length,
+        photos,
+        albumDescription: album.albumDescription
+      }
+    };
   }));
 }
 
@@ -24,7 +36,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
 <BaseLayout pageTitle={`${displayName} - Photographs`} preconnectMedia>
   <div class="album-page-wrapper">
     <div class="album-container">
-      <div class="photo-viewer">
+      <div class="photo-viewer" style={photos[0]?.ratio && `--ratio: ${photos[0].ratio}`}>
         <img 
           id="current-photo" 
           src={`${baseUrl}/1.webp`}
@@ -72,8 +84,11 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
   #current-photo {
     max-width: 100%;
     max-height: 70vh;
-    width: auto;
+    /* --ratio (set per photo on .photo-viewer) sizes the box before the image loads; falls back to auto without it */
+    width: min(100%, calc(70vh * var(--ratio)));
     height: auto;
+    aspect-ratio: var(--ratio);
+    object-fit: contain;
     cursor: default;
     user-select: none;
   }
@@ -81,7 +96,8 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
   .caption {
     position: absolute;
     bottom: -1.4rem;
-    right: 0;
+    /* Line up with the photo's right edge (right: 0 if --ratio is missing) */
+    right: calc((100% - min(100%, 70vh * var(--ratio, 100))) / 2);
     font-size: 0.8rem;
     color: var(--text-secondary);
     min-height: 1rem;
@@ -102,6 +118,11 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
 
     #current-photo {
       max-height: 50vh;
+      width: min(100%, calc(50vh * var(--ratio)));
+    }
+
+    .caption {
+      right: calc((100% - min(100%, 50vh * var(--ratio, 100))) / 2);
     }
   }
 </style>
@@ -137,6 +158,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       img.src = `${baseUrl}/${index}.webp`;
       img.alt = `Photo ${index}`;
       img.dataset.current = index.toString();
+      img.parentElement.style.setProperty('--ratio', photos[index - 1]?.ratio || '');
       
       // Update caption
       const photoCaption = photos[index - 1]?.caption || '';
@@ -159,24 +181,6 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       preloadAdjacent(index);
     }
 
-    function positionCaption() {
-      const imgRect = img.getBoundingClientRect();
-      const viewerRect = img.parentElement.getBoundingClientRect();
-      
-      // Calculate the right position of the actual image within the container
-      const rightOffset = viewerRect.right - imgRect.right;
-      caption.style.right = rightOffset + 'px';
-    }
-
-    // Position caption after image loads
-    img.addEventListener('load', positionCaption);
-    window.addEventListener('resize', positionCaption);
-    
-    // Initial positioning
-    if (img.complete) {
-      positionCaption();
-    }
-    
     // Preload first few images on load
     preloadAdjacent(1);
 
