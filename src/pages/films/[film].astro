@@ -30,60 +30,51 @@ export async function getStaticPaths() {
 
 const { film, videoRatios } = Astro.props;
 const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) : null;
+const ratio = film.type === 'mux' ? film.aspectRatio || '16 / 9' : videoRatios[0];
 ---
 
 <BaseLayout pageTitle={`${film.name} - Films`} preconnectMedia={film.type === 'moving-album'}>
   <div class="film-container">
-    {film.type === 'mux' ? (
-      <div class="film-page-wrapper">
-        <div class="film-player-wrapper">
-          <div class="film-frame" style={`aspect-ratio: ${film.aspectRatio || '16 / 9'}`}>
-            <mux-player
-              class="film-player"
-              disable-tracking
-              playback-id={film.muxPlaybackId}
-              metadata-video-title={film.name}
-              accent-color="#ffffff"
-              primary-color="#ffffff"
-              secondary-color="transparent"
-            ></mux-player>
-          </div>
-
-          {film.description && (
-            <div class="film-description">
-              <p>{film.description}</p>
-            </div>
-          )}
+    <div class:list={['film-column', film.type]} style={ratio && `--ratio: ${ratio}`}>
+      {film.type === 'mux' ? (
+        <div class="film-frame">
+          <mux-player
+            class="film-player"
+            disable-tracking
+            playback-id={film.muxPlaybackId}
+            metadata-video-title={film.name}
+            accent-color="#ffffff"
+            primary-color="#ffffff"
+            secondary-color="transparent"
+          ></mux-player>
         </div>
-      </div>
-    ) : (
-      <div class="moving-album-container">
-        <div class="video-viewer">
-          <div class="video-frame" style={videoRatios[0] && `--ratio: ${videoRatios[0]}`}>
-            {film.videos.map((video, index) => (
-              <video
-                class={`video-item ${index === 0 ? 'active' : ''}`}
-                data-index={index + 1}
-                src={`${baseUrl}/${index + 1}_optimized.mp4`}
-                poster={getMovingAlbumPoster(film.slug, index + 1)}
-                muted
-                playsinline
-                disablepictureinpicture
-                preload={index === 0 ? 'metadata' : 'none'}
-              ></video>
-            ))}
-            <div class="caption" id="video-caption">{film.videos[0]?.caption || ''}</div>
-          </div>
+      ) : (
+        <div class="video-frame">
+          {film.videos.map((video, index) => (
+            <video
+              class={`video-item ${index === 0 ? 'active' : ''}`}
+              data-index={index + 1}
+              src={`${baseUrl}/${index + 1}_optimized.mp4`}
+              poster={getMovingAlbumPoster(film.slug, index + 1)}
+              muted
+              playsinline
+              disablepictureinpicture
+              preload={index === 0 ? 'metadata' : 'none'}
+            ></video>
+          ))}
+          <div class="caption" id="video-caption">{film.videos[0]?.caption || ''}</div>
         </div>
+      )}
 
-        <GalleryNav prevId="prev-video-btn" nextId="next-video-btn" prevLabel="Previous video" nextLabel="Next video" />
-
-        {film.description && (
-          <div class="film-description">
-            <p>{film.description}</p>
-          </div>
-        )}
+      <div class="film-text">
+        <p>{film.title || film.name}</p>
+        {film.subtitle && <p>{film.subtitle}</p>}
+        {film.description && <p class="film-description">{film.description}</p>}
       </div>
+    </div>
+
+    {film.type === 'moving-album' && (
+      <GalleryNav prevId="prev-video-btn" nextId="next-video-btn" prevLabel="Previous video" nextLabel="Next video" />
     )}
   </div>
 </BaseLayout>
@@ -92,22 +83,26 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
   .film-container {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 2rem 1rem;
+    padding-top: 0.75rem;
   }
 
-  .film-page-wrapper {
-    margin: 0 -1rem;
+  /* The film is sized from the window height, so the nav, the film and the first lines of
+     text below it always fit on the first screen: 14rem is the nav, the space above the film
+     and about four lines of text. Short windows keep the film at 60% of their height and scroll.
+     --ratio (the film's shape, or the current clip's) is set inline */
+  .film-column {
+    --film-height: max(60dvh, calc(100dvh - 14rem));
+    width: min(100%, calc(var(--film-height) * var(--ratio)));
+    margin: 0 auto;
   }
 
-  .film-player-wrapper {
-    width: 100%;
-  }
-
-  /* aspect-ratio is set inline from the film's aspectRatio. The player fills this frame
-     rather than carrying the ratio itself: Safari doesn't size the player's inner layers
-     from a ratio-only height, which left a thin black bar above the video */
-  .film-frame {
+  /* The player fills this frame rather than carrying the ratio itself: Safari doesn't size
+     the player's inner layers from a ratio-only height, which left a thin black bar above the video.
+     On a moving album the frame is sized before the video loads and the caption sits on its corner */
+  .film-frame,
+  .video-frame {
     position: relative;
+    aspect-ratio: var(--ratio);
   }
 
   .film-player {
@@ -136,48 +131,31 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
     -webkit-backdrop-filter: blur(16px) saturate(1.4);
   }
 
-  .film-description {
-    margin-top: 2rem;
+  /* Title, subtitle and description, aligned with the film's left edge */
+  .film-text {
+    /* Sit above the nav click areas so the text can be selected */
+    position: relative;
+    z-index: 11;
+    width: fit-content;
     max-width: 800px;
-  }
-
-  .film-description p {
-    line-height: 1.6;
-    color: var(--text-primary);
+    margin-top: 2rem;
     font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .film-text p {
+    margin: 0;
+  }
+
+  .film-text .film-description {
+    margin-top: 1.6em;
     white-space: pre-line;
-  }
-
-  /* Moving Album Styles */
-  .moving-album-container {
-    min-height: calc(100vh - 120px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 2rem 0.25rem;
-  }
-
-  .video-viewer {
-    width: 100%;
-    max-width: 1200px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    position: relative;
-  }
-
-  /* --ratio (set per clip) sizes the frame before the video loads; the caption sits on the frame's corner */
-  .video-frame {
-    position: relative;
-    max-width: 100%;
-    width: min(100%, calc(70vh * var(--ratio)));
-    aspect-ratio: var(--ratio);
   }
 
   .video-item {
     width: 100%;
     height: 100%;
-    max-height: 70vh;
+    max-height: var(--film-height);
     cursor: default;
     user-select: none;
     display: none;
@@ -199,9 +177,10 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
     min-height: 1rem;
   }
 
+  /* Keep long text clear of the nav arrows in the bottom corners */
   @media (max-width: 768px) {
-    .film-container {
-      padding: 1rem;
+    .moving-album .film-description {
+      padding-inline: 1.5rem;
     }
   }
 </style>
@@ -249,7 +228,7 @@ const baseUrl = film.type === 'moving-album' ? getMovingAlbumBaseUrl(film.slug) 
         newVideo.style.display = ''; // Reset any inline styles
         activeVideo = newVideo;
         currentIndex = index;
-        newVideo.parentElement.style.setProperty('--ratio', videoRatios[index - 1] || '');
+        newVideo.closest('.film-column').style.setProperty('--ratio', videoRatios[index - 1] || '');
         
         // Update caption
         const videoCaption = videos[index - 1]?.caption || '';

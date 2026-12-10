@@ -180,6 +180,7 @@ const { pageTitle, fullViewport = false } = Astro.props;
 ```css
 body.full-viewport {
   height: 100vh;
+  height: 100dvh; /* visible height on phones; vh also counts the space under the browser toolbar */
   overflow: hidden;
   display: grid;
   grid-template-rows: auto 1fr;
