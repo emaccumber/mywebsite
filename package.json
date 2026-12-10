@@ -12,8 +12,11 @@
   "dependencies": {
     "@astrojs/mdx": "^4.3.0",
     "@fontsource/inter": "^5.2.6",
-    "@mux/mux-player": "^3.14.1",
     "@marimo-team/mdx-marimo": "^0.0.5",
-    "astro": "^5.11.0"
+    "@mux/mux-player": "^3.14.1",
+    "astro": "^5.11.0",
+    "katex": "^0.16.47",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0"
   }
 }

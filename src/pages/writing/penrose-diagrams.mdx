@@ -6,6 +6,7 @@ author: 'Ethan MacCumber'
 tags: ["physics", "interactive"]
 layout: '../../layouts/BlogPostLayout.astro'
 ---
+import "katex/dist/katex.min.css";
 import "@marimo-team/mdx-marimo/styles.css";
 import marimoRuntimeUrl from "@marimo-team/mdx-marimo/element/auto?url";
 
@@ -21,18 +22,31 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 INK = "#888888"
-ACCENT = "#e4572e"
-LIGHT = "#f2a541"
-PAST = "#4c9be8"
 FAINT = "#88888855"
+LIGHT = "#f2a541"   # light rays
+BODY = "#4c9be8"    # worldlines, and lines of constant position
+SLICE = "#3fb8a0"   # moments of time
+SING = "#e4572e"    # singularities
 
 plt.rcParams.update({
     "figure.facecolor": "none",
     "axes.facecolor": "none",
     "savefig.facecolor": "none",
+    "figure.max_open_warning": 0,
     "text.color": INK,
+    "axes.edgecolor": FAINT,
+    "axes.labelcolor": INK,
+    "axes.titlecolor": INK,
+    "axes.titlesize": 10,
+    "xtick.color": INK,
+    "ytick.color": INK,
     "font.size": 10,
 })
+
+
+def figure(*args, **kw):
+    plt.close("all")
+    return plt.subplots(*args, **kw)
 
 
 def blank(ax, lim=2.25):
@@ -43,630 +57,965 @@ def blank(ax, lim=2.25):
     return ax
 
 
+def axes(ax, xlabel, ylabel, title=None):
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    if title:
+        ax.set_title(title)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    return ax
+
+
 def label(ax, x, y, text, **kw):
-    kw = {"color": INK, "fontsize": 11, **kw}
-    ax.text(x, y, text, ha="center", va="center", **kw)
+    kw = {"color": INK, "fontsize": 11, "ha": "center", "va": "center", **kw}
+    ax.text(x, y, text, **kw)
 ```
 
-The simplest black hole in general relativity is described by the
-Schwarzschild solution: one mass, no spin, no charge, empty space everywhere
-else. If you take that solution literally and follow it everywhere the math
-allows, you get more than a black hole. You get a white hole, a second
-universe, and a wormhole connecting them that closes before anything can get
-through.
+The Schwarzschild solution describes the simplest black hole that general
+relativity allows: a single mass with no spin and no charge, surrounded by
+empty space. Its usual coordinates stop working at the event horizon, and for
+decades that hid most of what the solution contains. Followed through the
+horizon and then as far as the equations allow, the same solution also
+describes a white hole, a second universe, and a bridge between the two
+universes that pinches shut before anything can cross it.
 
-None of this is visible in the usual coordinates, because those coordinates
-break down at the event horizon. Seeing it requires a Penrose diagram: a map of
-an entire infinite spacetime drawn on a finite page. This post builds one from
-scratch, then uses it to work through each of those predictions.
+A Penrose diagram shows all of this in one picture. It draws an entire
+spacetime, infinity included, on a finite page, and it does so without changing
+which events can send signals to which. This post builds one for flat
+spacetime, where the construction takes three short steps, and then repeats the
+construction for the black hole, where the coordinates need repairing before
+the same three steps apply.
 
-Every diagram below is Python (numpy and matplotlib) running in your browser.
-The sliders rerun the code. Each section ends with a short note on how the
-diagram is computed.
+The figures are drawn by Python (numpy and matplotlib, through marimo) running
+in your browser, so the ones with controls are live. The controls start
+responding a few seconds after the page loads.
 
-## The trick: squash each light ray separately
+## Flat spacetime on a finite page
 
-Start with flat spacetime: one dimension of space `x`, one of time `t`, and
-units where the speed of light is 1. The separation between two nearby events
-is measured by the **line element**:
+Take one dimension of space $x$ and one of time $t$, in units where light
+covers one unit of distance per unit of time. Special relativity measures the
+separation between two nearby events with the line element
 
-```markdown marimo
-$$ds^2 = -dt^2 + dx^2$$
+$$
+ds^2 = -dt^2 + dx^2 .
+$$
+
+The sign of $ds^2$ says what kind of separation it is. When it is negative
+there is more time than distance between the events, and something slower than
+light can be present at both. When it is positive nothing can. The boundary
+case $ds^2 = 0$ means $dx/dt = \pm 1$, which is the path of a light ray, drawn
+as a line at 45°.
+
+```python marimo
+def _cone():
+    fig, (a, b) = figure(1, 2, figsize=(9, 4.3))
+    for ax in (a, b):
+        ax.set_aspect("equal")
+        ax.set_xlim(-3, 3)
+        ax.set_ylim(-3, 3)
+        axes(ax, "$x$", "$t$")
+    s = np.array([-3.0, 3.0])
+    a.fill_between(s, np.abs(s), 3, color=BODY, alpha=0.13, lw=0)
+    a.fill_between(s, -3, -np.abs(s), color=BODY, alpha=0.13, lw=0)
+    a.plot(s, s, color=LIGHT, lw=1.6)
+    a.plot(s, -s, color=LIGHT, lw=1.6)
+    for x, t, c, txt, dx, dy in ((0.7, 2.2, BODY, "$ds^2<0$", 0.75, 0),
+                                 (1.5, 1.5, LIGHT, "$ds^2=0$", 0.8, 0),
+                                 (2.3, 0.6, SLICE, "$ds^2>0$", 0, -0.35)):
+        a.plot([0, x], [0, t], color=c, lw=1.2)
+        a.plot(x, t, "o", color=c, ms=5)
+        label(a, x + dx, t + dy, txt, color=c, fontsize=10)
+    a.plot(0, 0, "o", color=INK, ms=5)
+    label(a, 0, 2.7, "future", fontsize=9)
+    label(a, 0, -2.6, "past", fontsize=9)
+    label(a, -2.1, 0, "elsewhere", fontsize=9)
+    a.set_title("the light cone of one event")
+
+    for k in range(-5, 6):
+        b.plot(s, s + k, color=LIGHT, lw=0.7, alpha=0.45)   # u = k
+        b.plot(s, -s + k, color=LIGHT, lw=0.7, alpha=0.45)  # v = k
+    b.plot(s, s, color=LIGHT, lw=1.8)
+    b.plot(s, -s, color=LIGHT, lw=1.8)
+    for k in (-2, -1, 1, 2):
+        label(b, k / 2 + 0.27, k / 2 - 0.02, str(k), fontsize=8)
+        label(b, -k / 2 - 0.27, k / 2 - 0.02, str(k), fontsize=8)
+    label(b, 2.25, 2.7, "$v$")
+    label(b, -2.25, 2.7, "$u$")
+    b.set_title("the same plane, ruled by light rays")
+    fig.tight_layout()
+    return fig
+
+_cone()
 ```
 
-Its sign classifies the separation:
+The right-hand panel rules the plane with light rays, and it suggests better
+coordinates. Every right-moving ray is a line on which $t - x$ is constant, and
+every left-moving ray is a line on which $t + x$ is constant, so define
 
-- `ds² < 0` (**timelike**): a clock can travel from one event to the other.
-- `ds² > 0` (**spacelike**): no signal can connect them.
-- `ds² = 0` (**null**): only light connects them.
+$$
+u = t - x, \qquad v = t + x .
+$$
 
-Light rays are the paths with `ds² = 0`, which means `dx/dt = ±1`: lines at
-45°. The rest of this section changes coordinates in steps while making sure
-that `ds² = 0` keeps describing the same paths.
+These are called null coordinates. Substituting $t = (u+v)/2$ and
+$x = (v-u)/2$ into the line element gives
 
-**Step 1: label the light rays.** Define the *null coordinates*
+$$
+ds^2 = -\tfrac14\,(du + dv)^2 + \tfrac14\,(dv - du)^2 = -\,du\,dv ,
+$$
 
-```markdown marimo
-$$u = t - x, \qquad v = t + x$$
+and in this form the light rays can be read off directly: $ds^2 = 0$ exactly
+when $u$ or $v$ is constant.
+
+Both coordinates still run from $-\infty$ to $+\infty$. To fit them on a page,
+pass each one through an increasing function $f$ that sends the whole real line
+to a finite interval. The usual choice is the arctangent.
+
+```python marimo
+def _squash(f):
+    fig, ax = figure(figsize=(8, 3))
+    edge = f(np.array(1e12))
+    u = np.linspace(-12, 12, 801)
+    ax.plot(u, f(u) / edge, color=LIGHT, lw=2)
+    for y, txt in ((1, r"$u\to+\infty$"), (-1, r"$u\to-\infty$")):
+        ax.axhline(y, color=INK, lw=0.8, ls="--")
+        ax.text(-11.8, 0.8 * y, txt, color=INK, fontsize=9, va="center")
+    ks = np.arange(-60, 61)
+    ax.hlines(f(ks) / edge, 12.6, 13.4, color=LIGHT, lw=0.8)
+    near = ks[np.abs(ks) <= 12]
+    ax.plot(near, f(near) / edge, "o", color=LIGHT, ms=3)
+    ax.hlines(f(near) / edge, near, 12.6, color=FAINT, lw=0.5)
+    ax.set_xlim(-12, 13.5)
+    ax.set_ylim(-1.15, 1.15)
+    ax.set_xticks(range(-12, 13, 4))
+    axes(ax, "$u$", r"$f(u)\,/\,f(\infty)$")
+    fig.tight_layout()
+    return fig
+
+_squash(compactify)
 ```
 
-Inverting gives `dt = (du + dv)/2` and `dx = (dv − du)/2`. Substitute these
-into the line element:
+The ticks at the right edge are the images of $u = 0, \pm 1, \pm 2, \dots$
+Equal steps in $u$ land closer and closer together, and all of them fit below
+the dashed line that stands for $u = \infty$.
 
-```markdown marimo
-$$ds^2 = -\tfrac14(du + dv)^2 + \tfrac14(dv - du)^2 = -\,du\,dv$$
-```
+Call the squashed coordinates $p = f(u)$ and $q = f(v)$. Since
+$dp = f'(u)\,du$ and $dq = f'(v)\,dv$,
 
-Now `ds² = 0` means `du = 0` or `dv = 0`. A right-moving light ray is a line of
-constant `u`, and a left-moving one is a line of constant `v`. Both coordinates
-still run over all real numbers.
+$$
+ds^2 = -\frac{dp\,dq}{f'(u)\,f'(v)} .
+$$
 
-**Step 2: squash each coordinate.** Pick an increasing function `f` that maps
-the whole real line onto a finite interval. `arctan` maps it onto
-`(−π/2, π/2)`. Apply it to each coordinate separately:
+The denominator is positive because $f$ is increasing, so the new line element
+is the flat one, $-dp\,dq$, multiplied by a positive number that varies from
+place to place. That number changes lengths and durations, enormously so near
+the edges, but it cannot change the sign of $ds^2$. Every pair of events that
+light could connect is still connected by a line of constant $p$ or constant
+$q$, and every pair that was out of each other's reach still is. A rescaling
+of this kind is called conformal, and the whole procedure is a conformal
+compactification.
 
-```markdown marimo
-$$p = f(u), \qquad q = f(v)$$
-```
-
-By the chain rule `dp = f′(u) du` and `dq = f′(v) dv`, so the line element
-becomes
-
-```markdown marimo
-$$ds^2 = -\,\frac{dp\,dq}{f'(u)\,f'(v)}
-\qquad\text{e.g. for } f = \arctan:\quad
-ds^2 = -(1 + u^2)(1 + v^2)\,dp\,dq$$
-```
-
-This is the flat line element `−dp dq` multiplied by a positive function, the
-**conformal factor**. Multiplying by a positive number changes every length but
-never changes the sign of `ds²`. So every separation that was timelike,
-spacelike or null stays that way. Light rays are still `dp = 0` or `dq = 0`,
-still at 45°, and the same pairs of events can signal each other. This is
-called **conformal compactification**: it keeps the causal structure and gives
-up distances.
-
-**Step 3: rotate back.** Step 1 tilted everything by 45°. To make time point up
-again, plot
-
-```markdown marimo
-$$x_{\text{diagram}} = q - p, \qquad y_{\text{diagram}} = q + p$$
-```
-
-**Step 4: find infinity.** Every way of going to infinity is a limit of
-`(u, v)`, and with `arctan` each limit lands on a finite point or edge:
-
-| Going to infinity by... | `u` | `v` | `(p, q)` | In the diagram |
-| --- | --- | --- | --- | --- |
-| waiting forever at fixed `x` | +∞ | +∞ | `(π/2, π/2)` | top corner, `i⁺` |
-| going back in time forever at fixed `x` | −∞ | −∞ | `(−π/2, −π/2)` | bottom corner, `i⁻` |
-| travelling right forever at fixed `t` | −∞ | +∞ | `(−π/2, π/2)` | right corner, `i⁰` |
-| travelling left forever at fixed `t` | +∞ | −∞ | `(π/2, −π/2)` | left corner, `i⁰` |
-| following a right-moving light ray forever | fixed | +∞ | `(p, π/2)` | upper-right edge, `ℐ⁺` |
-| following a left-moving light ray forever | +∞ | fixed | `(π/2, q)` | upper-left edge, `ℐ⁺` |
-
-Reversing time on the last two rows gives the lower edges, `ℐ⁻`.
-
-This is the function that does steps 2 and 3. Every diagram on the page uses
-it:
+The last step is cosmetic. Null coordinates put the light rays along the axes,
+and a picture is easier to read with time pointing up, so the diagram plots
+$q - p$ horizontally and $q + p$ vertically, which turns everything back by
+45°. The complete map from $(u, v)$ to the page is a few lines, and every
+diagram below goes through it:
 
 ```python marimo echo=true output=false
 def to_penrose(u, v, f):
-    """Null coordinates (u, v) -> diagram coordinates (x, y)."""
-    edge = f(np.array(1e12))           # value of f "at infinity"
-    p = f(np.asarray(u, float)) / edge  # squash each null coordinate,
-    q = f(np.asarray(v, float)) / edge  # normalised to (-1, 1)
-    return q - p, q + p                 # rotate back 45° so time points up
-
-
-_table = np.sinh(np.linspace(-40, 40, 20001))
-
-def from_penrose(p, f):
-    """Inverse of one squash, by interpolating a lookup table."""
-    edge = f(np.array(1e12))
-    return np.interp(p, f(_table) / edge, _table)
+    """Null coordinates (u, v) -> position on the page (x, y)."""
+    edge = f(np.array(1e12))            # the value of f "at infinity"
+    p = f(np.asarray(u, float)) / edge  # squash each null coordinate
+    q = f(np.asarray(v, float)) / edge  # into the interval (-1, 1)
+    return q - p, q + p                 # turn 45° so that time points up
 ```
 
-`edge` is `f(∞)`. Dividing by it rescales `p` and `q` to `(−1, 1)`, so any
-squashing function gives a diagram of the same size: the diamond's corners sit
-at `(0, ±2)` and `(±2, 0)`. `from_penrose` undoes the squash numerically, using a lookup table
-instead of an analytic inverse. That way it works for any function you choose
-below, including one with no closed-form inverse.
-
-The squashing function `f` is a choice. The standard one is `arctan`. You can
-change it here (try `np.tanh` or `lambda s: s / (1 + np.abs(s))`, then press
-Ctrl+Enter or ⌘+Enter), and every diagram on the page will redraw with it:
-
-```python marimo editor=true
-compactify = np.arctan
-```
-
-## Flat spacetime becomes a diamond
-
-Below is a grid of constant-`t` and constant-`x` lines. The slider blends
-ordinary coordinates (0) into compactified ones (1).
+Here it is applied to a grid. The slider runs from no squashing to the full
+amount by blending $f$ with the identity, so every intermediate picture is also
+a legitimate pair of null coordinates and light stays at 45° throughout. With
+the grid set to $u$ and $v$ you can see what the map does in its own terms:
+each family of light rays stays straight, and only the spacing changes.
 
 ```python marimo output=false
-morph = mo.ui.slider(0, 1, step=0.02, value=1, label="squash", full_width=True)
-spacing = mo.ui.slider(0.5, 2, step=0.25, value=1, label="grid spacing", full_width=True)
+def morph(u, v, f, s, zoom):
+    """Blend from the unsquashed plane (s = 0) to the Penrose diagram (s = 1)."""
+    u, v = np.asarray(u, float), np.asarray(v, float)
+    x, y = to_penrose(u, v, f)
+    return (1 - s) * (v - u) / zoom + s * x, (1 - s) * (v + u) / zoom + s * y
+
+
+squash_s = mo.ui.slider(0, 1, step=0.02, value=1, label="squash", full_width=True)
+grid_kind = mo.ui.radio(["t and x", "u and v"], value="t and x", inline=True, label="grid lines of constant")
 ```
 
 ```python marimo
-def _grid(s, step, f):
-    fig, ax = plt.subplots(figsize=(5.5, 5.5))
+def _grid(s, kind, f):
+    fig, ax = figure(figsize=(5.6, 5.6))
     blank(ax)
     span = np.sinh(np.linspace(-14, 14, 1500))
-    zoom = 4.0
-    for k in np.arange(-12, 12.01, step):
-        for t, x in ((np.full_like(span, k), span), (span, np.full_like(span, k))):
-            px, py = to_penrose(t - x, t + x, f)
-            ax.plot((1 - s) * x / zoom + s * px, (1 - s) * t / zoom + s * py,
-                    color=FAINT, lw=0.8)
-    for sign in (1, -1):
-        px, py = to_penrose(span - sign * span, span + sign * span, f)
-        ax.plot((1 - s) * sign * span / zoom + s * px, (1 - s) * span / zoom + s * py,
-                color=LIGHT, lw=1.6)
-    if s > 0.95:
-        label(ax, 0, 2.12, "$i^+$")
-        label(ax, 0, -2.12, "$i^-$")
+    zoom = 8.0
+    for k in np.arange(-12, 12.01, 1.0):
+        c = np.full_like(span, k)
+        if kind == "t and x":
+            ax.plot(*morph(span - c, span + c, f, s, zoom), color=BODY, lw=0.8, alpha=0.7)   # x = k
+            ax.plot(*morph(c - span, c + span, f, s, zoom), color=SLICE, lw=0.8, alpha=0.7)  # t = k
+        else:
+            ax.plot(*morph(c, span, f, s, zoom), color=LIGHT, lw=0.8, alpha=0.5)  # u = k
+            ax.plot(*morph(span, c, f, s, zoom), color=LIGHT, lw=0.8, alpha=0.5)  # v = k
+    zero = np.zeros_like(span)
+    ax.plot(*morph(zero, span, f, s, zoom), color=LIGHT, lw=1.8)
+    ax.plot(*morph(span, zero, f, s, zoom), color=LIGHT, lw=1.8)
+    if s > 0.97:
+        label(ax, 0, 2.13, "$i^+$")
+        label(ax, 0, -2.13, "$i^-$")
         label(ax, 2.15, 0, "$i^0$")
         label(ax, -2.15, 0, "$i^0$")
-        label(ax, 1.2, 1.2, r"$\mathscr{I}^+$")
-        label(ax, 1.2, -1.2, r"$\mathscr{I}^-$")
+        for sx in (1, -1):
+            label(ax, sx * 1.17, 1.17, r"$\mathscr{I}^+$")
+            label(ax, sx * 1.17, -1.17, r"$\mathscr{I}^-$")
     return fig
 
-mo.vstack([morph, spacing, _grid(morph.value, spacing.value, compactify)])
+mo.vstack([squash_s, grid_kind, _grid(squash_s.value, grid_kind.value, compactify)])
 ```
 
-The two orange light rays stay at 45° throughout. The rest of the infinite
-plane is compressed into a diamond, and the labels match the table above.
-`ℐ` is pronounced "scri".
+At full squash the plane has become a diamond, and its boundary is where
+infinity went. The blue lines are positions, lines of constant $x$, and each
+one is the history of something sitting still. All of them begin at the bottom
+corner and end at the top corner, however far away they are. Those corners are
+called past and future timelike infinity, $i^-$ and $i^+$. The green lines are
+moments, lines of constant $t$, and all of them end at the left and right
+corners, which are spatial infinity, $i^0$. Light rays end on the edges. A
+right-moving ray keeps its value of $u$ while $v \to \infty$, so it finishes
+somewhere along the upper-right edge, at a point fixed by its $u$. The two
+upper edges together are future null infinity, written $\mathscr{I}^+$ and
+pronounced "scri plus", and the two lower edges are $\mathscr{I}^-$.
 
-The table also predicts where things end up. A particle moving at constant
-speed `|β| < 1` has `x = x₀ + βt`, so `u = (1 − β)t − x₀` and
-`v = (1 + β)t + x₀`. Both go to +∞ as `t → ∞`, so the particle ends at `i⁺`,
-whatever its speed. A light ray (`β = ±1`) keeps one of `u`, `v` fixed, so it
-ends on `ℐ⁺` instead.
+The same reasoning says where any moving object ends up. An object with
+constant velocity $\beta$ follows $x = x_0 + \beta t$, so along its path
+$u = (1-\beta)\,t - x_0$ and $v = (1+\beta)\,t + x_0$. For any $|\beta|$ less
+than 1 both grow without bound, and the object ends at $i^+$ whatever its
+speed. Only at $\beta = \pm 1$ does one of the two stay fixed, and then the
+endpoint moves out onto $\mathscr{I}^+$.
 
 ```python marimo output=false
-velocity = mo.ui.slider(-0.95, 0.95, step=0.05, value=0.6, label="velocity (fraction of c)", full_width=True)
-start = mo.ui.slider(-3, 3, step=0.5, value=-1, label="starting position", full_width=True)
+velocity = mo.ui.slider(-1, 1, step=0.05, value=0.6, label="velocity β", full_width=True)
+start = mo.ui.slider(-3, 3, step=0.5, value=-1, label="starting position x₀", full_width=True)
 ```
 
 ```python marimo
-def _worldline(v, x0, f):
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9, 4.6))
+def _worldline(beta, x0, f):
+    fig, (left, right) = figure(1, 2, figsize=(9, 4.6))
     t = np.sinh(np.linspace(-14, 14, 2000))
     future = t[t >= 0]
 
     left.set_aspect("equal")
     left.set_xlim(-6, 6)
     left.set_ylim(-6, 6)
-    for spine in left.spines.values():
-        spine.set_color(FAINT)
-    left.tick_params(colors=INK)
-    left.set_xlabel("x", color=INK)
-    left.set_ylabel("t", color=INK)
-    left.set_title("ordinary coordinates", color=INK)
+    axes(left, "$x$", "$t$", "ordinary coordinates")
     blank(right)
-    right.set_title("Penrose diagram", color=INK)
-
-    diamond = np.array([[0, -2], [2, 0], [0, 2], [-2, 0], [0, -2]])
-    right.plot(*diamond.T, color=INK, lw=1)
+    right.set_title("Penrose diagram", pad=14)
+    right.plot([0, 2, 0, -2, 0], [-2, 0, 2, 0, -2], color=INK, lw=1)
     label(right, 0, 2.15, "$i^+$")
     label(right, 0, -2.15, "$i^-$")
     label(right, 2.15, 0, "$i^0$")
     label(right, 1.2, 1.2, r"$\mathscr{I}^+$")
 
-    x = x0 + v * t
-    left.plot(x, t, color=ACCENT, lw=2)
-    right.plot(*to_penrose(t - x, t + x, f), color=ACCENT, lw=2)
     for sign in (1, -1):
         xr = x0 + sign * future
-        left.plot(xr, future, color=LIGHT, lw=1.4, ls="--")
-        right.plot(*to_penrose(future - xr, future + xr, f), color=LIGHT, lw=1.4, ls="--")
-    left.plot([x0], [0], "o", color=ACCENT)
-    right.plot(*to_penrose(-x0, x0, f), "o", color=ACCENT)
+        left.plot(xr, future, color=LIGHT, lw=1.2, ls="--")
+        right.plot(*to_penrose(future - xr, future + xr, f), color=LIGHT, lw=1.2, ls="--")
+    x = x0 + beta * t
+    color = LIGHT if abs(beta) == 1 else BODY
+    left.plot(x, t, color=color, lw=2)
+    right.plot(*to_penrose(t - x, t + x, f), color=color, lw=2)
+    left.plot([x0], [0], "o", color=color)
+    right.plot(*to_penrose(-x0, x0, f), "o", color=color)
     fig.tight_layout()
     return fig
 
 mo.vstack([velocity, start, _worldline(velocity.value, start.value, compactify)])
 ```
 
-**How it's drawn.** Each grid line is sampled at points spaced like
-`np.sinh(np.linspace(-14, 14, n))`. That puts most points near the origin but
-still reaches about 10⁶, so the curves get close enough to infinity to touch
-the edges of the diamond. Evenly spaced points would either stop short of the
-edge or waste most of the samples far away, where everything is squeezed into
-a single pixel. The morph is a linear blend between two positions for the same
-sample point, the original `(x, t)` and its `to_penrose` image. That works
-because every curve is just an array of points.
+The dashed lines are the light rays leaving the marked event. The worldline
+stays between them in both panels, which is the conformal property at work: the
+right-hand panel bends the path but never tips it past 45°.
 
-## The black hole we expect
+Nothing so far depended on which squashing function was used, only on its
+being increasing and bounded. The arctangent is the standard choice in
+textbooks. With it the conformal factor has a tidy closed form,
+$ds^2 = -dp\,dq / (\cos^2 p\,\cos^2 q)$, and it has a second convenience that
+shows up below once the black hole is on the page. The hyperbolic tangent is
+the other one that turns up often. It approaches its limit exponentially,
+where the arctangent approaches like $1/u$, so it crowds distant regions much
+harder against the boundary and gives more of the page to the middle. The two
+algebraic functions in the list are there for comparison: $s/(1+|s|)$ behaves
+much like the arctangent, and $s/\sqrt{1+s^2}$ sits between the arctangent and
+the hyperbolic tangent. All four give a diamond with the same corners, the same
+edges and the same 45° light rays. The dropdown changes the function for every
+diagram on the page.
 
-The Schwarzschild line element for a mass `M`, in units where `G = c = 1`, is
-
-```markdown marimo
-$$ds^2 = -\left(1 - \frac{2M}{r}\right)dt^2 + \frac{dr^2}{1 - 2M/r} + r^2\,d\Omega^2$$
+```python marimo output=false
+squash_fn = mo.ui.dropdown(
+    options={
+        "arctan(s)": np.arctan,
+        "tanh(s)": np.tanh,
+        "s / (1 + |s|)": lambda s: s / (1 + np.abs(s)),
+        "s / √(1 + s²)": lambda s: s / np.sqrt(1 + s * s),
+    },
+    value="arctan(s)",
+    label="squashing function f(s)",
+)
 ```
 
-The coordinates mean:
-
-- `r` is defined so that the sphere at `r` has area `4πr²`. It is not the
-  distance to the centre.
-- `t` is time measured by a clock at rest very far away.
-- `dΩ²` covers the two angles.
-
-Every diagram here shows only radial motion, so drop `dΩ²`. Each point in the
-diagram stands for a whole sphere.
-
-At `r = 2M` the `dt²` coefficient goes to zero and the `dr²` coefficient goes
-to infinity. To tell whether that is real, compute something that doesn't
-depend on coordinates. The Kretschmann scalar is built from the full curvature
-tensor and has the same value in every coordinate system:
-
-```markdown marimo
-$$K = R_{abcd}R^{abcd} = \frac{48M^2}{r^6}$$
+```python marimo
+compactify = squash_fn.value
+squash_fn
 ```
 
-At `r = 2M` it equals `3/(4M⁴)`, which is finite. It only diverges at `r = 0`.
-So `r = 2M` is a failure of the coordinates, and `r = 0` is a real
-singularity.
+## A probe falls toward a black hole
 
-The plan is the same as for flat spacetime: find null coordinates, then fix
-them up until nothing goes wrong at `r = 2M`.
+Outside a spherical mass $M$, in units where $G = c = 1$, the Schwarzschild
+line element is
 
-**Step 1: the tortoise coordinate.** For radial light, `ds² = 0` gives
-`dt = ±dr / (1 − 2M/r)`. Define `r*` so that this becomes `dt = ±dr*`:
+$$
+ds^2 = -\left(1 - \frac{2M}{r}\right)dt^2 + \frac{dr^2}{1 - 2M/r} + r^2\,d\Omega^2 .
+$$
 
-```markdown marimo
-$$r_* = r + 2M\ln\left|\frac{r}{2M} - 1\right|,
-\qquad \frac{dr_*}{dr} = \frac{1}{1 - 2M/r}$$
+Far away, where $2M/r$ is negligible, this is flat spacetime in spherical
+coordinates, and $t$ is the time kept by a clock at rest out there. The radial
+coordinate $r$ is defined through area: the sphere labelled $r$ has area
+$4\pi r^2$, which leaves open how far that sphere is from the centre. The last
+term covers motion around the sphere. Everything below moves only radially, so
+we drop $d\Omega^2$, and each point in the pictures stands for a whole sphere.
+
+Something goes wrong at $r = 2M$, where the coefficient of $dt^2$ vanishes and
+the coefficient of $dr^2$ blows up. To find out what, drop a probe from rest at
+radius $r_0$ and follow it down.
+
+Two facts determine its motion. The line element does not depend on $t$, and a
+symmetry in time comes with a conserved quantity, the energy per unit mass
+
+$$
+E = \left(1 - \frac{2M}{r}\right)\frac{dt}{d\tau} .
+$$
+
+The second fact is the definition of the probe's own clock. It reads proper
+time $\tau$, which means $ds^2 = -d\tau^2$ along the path:
+
+$$
+-1 = -\left(1 - \frac{2M}{r}\right)\left(\frac{dt}{d\tau}\right)^2
++ \frac{1}{1 - 2M/r}\left(\frac{dr}{d\tau}\right)^2 .
+$$
+
+Using the first equation to eliminate $dt/d\tau$ from the second leaves
+
+$$
+\left(\frac{dr}{d\tau}\right)^2 = E^2 - 1 + \frac{2M}{r} = \frac{2M}{r} - \frac{2M}{r_0} ,
+$$
+
+where the last form uses $dr/d\tau = 0$ at $r_0$ to fix $E^2 = 1 - 2M/r_0$.
+This is the Newtonian energy equation for a body falling from rest toward a
+point mass, with proper time in place of Newton's time, and it has the same
+solution, a cycloid:
+
+$$
+r = \frac{r_0}{2}\,(1 + \cos\eta), \qquad
+\tau = \frac{r_0}{2}\sqrt{\frac{r_0}{2M}}\;(\eta + \sin\eta), \qquad 0 \le \eta \le \pi .
+$$
+
+Nothing in these formulas singles out $r = 2M$. The probe passes through it
+and reaches $r = 0$ at $\eta = \pi$, after a total proper time of
+$\tfrac{\pi}{2}\,r_0\sqrt{r_0/2M}$.
+
+The coordinate time $t$ gives a different account. From the energy equation,
+$dt/d\tau = E/(1 - 2M/r)$, which grows without bound as $r \to 2M$, while
+$dr/d\tau$ tends to the finite value $-E$. Dividing one by the other gives, near
+$r = 2M$,
+
+$$
+\frac{dt}{dr} \approx -\frac{2M}{r - 2M}
+\qquad\Longrightarrow\qquad
+t \approx -2M\ln(r - 2M) + \text{const} .
+$$
+
+The logarithm diverges, so there is no finite value of $t$ at which the probe
+reaches $r = 2M$.
+
+```python marimo output=false
+def tortoise(r):
+    return r + 2 * M * np.log(np.abs(r / (2 * M) - 1))
+
+
+def infall(r0, n=6000):
+    """Radial free fall from rest at r0, in terms of the cycloid angle eta."""
+    eta = np.linspace(0, np.pi, n)[:-1]
+    r = r0 / 2 * (1 + np.cos(eta))
+    tau = r0 / 2 * np.sqrt(r0 / (2 * M)) * (eta + np.sin(eta))
+    k = np.sqrt(r0 / (2 * M) - 1)
+    with np.errstate(all="ignore"):   # t is infinite at the one sample on the horizon
+        t = (2 * M * np.log(np.abs((k + np.tan(eta / 2)) / (k - np.tan(eta / 2))))
+             + 2 * M * k * (eta + r0 / (4 * M) * (eta + np.sin(eta))))
+    U, V = kruskal(r, t)
+    ok = np.isfinite(t)
+    return r[ok], tau[ok], t[ok], U[ok], V[ok]
+
+
+def radius(uv, iters=60):
+    """Solve UV = (1 - r/2M) e^(r/2M) for r by bisection."""
+    uv = np.asarray(uv, float)
+    lo, hi = np.zeros_like(uv), np.full_like(uv, 60.0)
+    for _ in range(iters):
+        mid = (lo + hi) / 2
+        above = (1 - mid) * np.exp(mid) > uv   # the left side falls as r grows
+        lo, hi = np.where(above, mid, lo), np.where(above, hi, mid)
+    return 2 * M * (lo + hi) / 2
+
+
+drop = mo.ui.slider(2.5, 8, step=0.25, value=4, label="drop radius r₀ / M", full_width=True)
 ```
 
-The radial line element becomes `(1 − 2M/r)(−dt² + dr*²)`. That's the flat
-form multiplied by a factor. As `r → 2M`, `r* → −∞`. Measured in `r*`, the
-horizon is infinitely far away. This is where "it takes forever to reach the
-horizon" comes from.
+```python marimo
+def _fall(r0):
+    r, tau, t, U, V = infall(r0)
+    out = r > 2 * M
+    marks = np.linspace(0, tau[-1], 15)
+    fig, (a, b) = figure(1, 2, figsize=(9, 4.2))
 
-**Step 2: null coordinates.** Exactly as in flat space, set `u = t − r*` and
-`v = t + r*`:
+    a.plot(tau, r, color=BODY, lw=2)
+    a.plot(marks, np.interp(marks, tau, r), "o", color=BODY, ms=4)
+    a.axhline(2 * M, color=INK, lw=1, ls="--")
+    a.text(0.02 * tau[-1], 2 * M + 0.12, "$r = 2M$", color=INK, fontsize=9)
+    a.set_xlim(0, tau[-1] * 1.03)
+    a.set_ylim(0, r0 + 1)
+    axes(a, r"probe's clock, $\tau/M$", "$r/M$", "the fall, timed by the probe")
 
-```markdown marimo
-$$ds^2 = -\left(1 - \frac{2M}{r}\right)du\,dv$$
+    top = 3.2 * tau[-1]
+    for c in np.arange(-60, top + 60, 4.0):
+        for rr in (np.linspace(2.0005, r0 + 1, 300), np.linspace(1e-3, 1.9995, 200)):
+            b.plot(rr, c + tortoise(rr), color=LIGHT, lw=0.6, alpha=0.35)
+            b.plot(rr, c - tortoise(rr), color=LIGHT, lw=0.6, alpha=0.35)
+    b.plot(r[out], t[out], color=BODY, lw=2)
+    b.plot(r[~out], t[~out], color=BODY, lw=2)
+    b.plot(np.interp(marks, tau, r), np.interp(marks, tau, t), "o", color=BODY, ms=4)
+    b.axvline(2 * M, color=INK, lw=1, ls="--")
+    b.set_xlim(0, r0 + 1)
+    b.set_ylim(0, top)
+    axes(b, "$r/M$", r"far-away clock, $t/M$", "the same fall in Schwarzschild coordinates")
+    fig.tight_layout()
+
+    tau_h = tau[np.argmax(~out)]
+    return mo.vstack([fig, mo.md(
+        f"Dropped from $r_0 = {r0:g}M$, the probe passes $r = 2M$ when its own clock reads "
+        f"${tau_h:.2f}M$ and reaches $r = 0$ at ${tau[-1]:.2f}M$."
+    )])
+
+mo.vstack([drop, _fall(drop.value)])
 ```
 
-Outgoing light has constant `u` and ingoing light has constant `v`. This is
-still broken at the horizon. The factor in front goes to zero there, and an
-object falling in only reaches `r = 2M` in the limit `u → +∞`.
+Both panels show the same fall, and the dots mark the same equal intervals on
+the probe's clock. On the left the dots descend steadily through $r = 2M$. On
+the right the worldline climbs toward $r = 2M$ without arriving, and the dots
+that belong inside appear on a separate branch that comes back down from
+$t = \infty$. The thin orange curves in the right-hand panel are light rays,
+and they pile up against $r = 2M$ in the same way the probe does.
 
-**Step 3: exponentiate.** Define
+To decide between the two accounts we need a quantity that does not depend on
+coordinates. Curvature supplies one. The Kretschmann scalar, built by
+contracting the full curvature tensor with itself, has the same value in every
+coordinate system, and for this solution it is
 
-```markdown marimo
-$$U = -e^{-u/4M}, \qquad V = e^{v/4M}$$
+$$
+K = R_{abcd}R^{abcd} = \frac{48M^2}{r^6} .
+$$
+
+At $r = 2M$ that is $3/(4M^4)$, which is finite and, for a large black hole,
+small. It diverges only at $r = 0$. So spacetime is unremarkable at $r = 2M$
+and the probe's account is the right one. The coordinate $t$ fails there in
+the way longitude fails at the north pole. The remaining work is to replace $t$
+and $r$ with coordinates that behave.
+
+## Coordinates built from light rays
+
+In flat spacetime the useful coordinates were the ones that labelled light
+rays, so we start by finding the rays here. Setting $ds^2 = 0$ for radial
+motion gives
+
+$$
+\frac{dt}{dr} = \pm\frac{1}{1 - 2M/r} = \pm\left(1 + \frac{2M}{r - 2M}\right),
+$$
+
+which integrates to $t = \pm\, r_* + \text{const}$, where
+
+$$
+r_* = r + 2M\ln\left|\frac{r}{2M} - 1\right| .
+$$
+
+This $r_*$ is called the tortoise coordinate. By construction
+$dr_* = dr/(1 - 2M/r)$, and substituting that into the line element pulls out a
+common factor:
+
+$$
+ds^2 = \left(1 - \frac{2M}{r}\right)\left(-dt^2 + dr_*^2\right) .
+$$
+
+```python marimo
+def _tortoise(r0):
+    r, tau, t, U, V = infall(r0)
+    out = r > 2 * M
+    marks = np.linspace(0, tau[-1], 15)
+    fig, (a, b) = figure(1, 2, figsize=(9, 4.3), gridspec_kw={"width_ratios": [1, 1.5]})
+    rr = np.linspace(2.0000001, r0 + 1, 2000)
+    a.plot(rr, tortoise(rr), color=INK, lw=2)
+    a.axvline(2 * M, color=INK, lw=1, ls="--")
+    a.set_xlim(0, r0 + 1)
+    a.set_ylim(-20, r0 + 4)
+    axes(a, "$r/M$", "$r_*/M$")
+
+    top = 3.2 * tau[-1]
+    lo, hi = -20.0, tortoise(r0 + 1)
+    for c in np.arange(-80, top + 80, 4.0):
+        b.plot([lo, hi], [c + lo, c + hi], color=LIGHT, lw=0.6, alpha=0.35)
+        b.plot([lo, hi], [c - lo, c - hi], color=LIGHT, lw=0.6, alpha=0.35)
+    b.plot(tortoise(r[out]), t[out], color=BODY, lw=2)
+    mk = marks[marks < tau[np.argmax(~out)]]
+    b.plot(tortoise(np.interp(mk, tau, r)), np.interp(mk, tau, t), "o", color=BODY, ms=4)
+    b.set_xlim(lo, hi)
+    b.set_ylim(0, top)
+    axes(b, "$r_*/M$", "$t/M$")
+    ticks = [2.0001, 2.001, 2.01, 2.1, 3]
+    twin = b.secondary_xaxis("top")
+    twin.set_xticks([tortoise(x) for x in ticks])
+    twin.set_xticklabels([f"$r={x:g}M$" for x in ticks], fontsize=8)
+    fig.tight_layout()
+    return fig
+
+_tortoise(drop.value)
 ```
 
-The troublesome limit `u → +∞` is now `U → 0`, an ordinary finite value. Two
-results follow.
+In the right-hand panel the same fall is drawn against $r_*$. The light rays
+are straight lines at 45° again, and the bracket in the line element is the
+flat one. The price is marked along the top edge: each factor of ten closer to
+$r = 2M$ costs another equal step to the left, so the horizon itself has been
+pushed away to $r_* = -\infty$. The coordinate is named after Zeno's tortoise,
+which is approached forever and never caught.
 
-First, the product `UV` depends only on `r`. Use `v − u = 2r*` and then
-`e^(r*/2M) = (r/2M − 1) e^(r/2M)`:
+Now repeat the flat-space step and define $u = t - r_*$ and $v = t + r_*$, so
+that
 
-```markdown marimo
-$$UV = -e^{(v-u)/4M} = -e^{r_*/2M} = \left(1 - \frac{r}{2M}\right)e^{r/2M}$$
+$$
+ds^2 = -\left(1 - \frac{2M}{r}\right)du\,dv .
+$$
+
+Outgoing rays have constant $u$ and ingoing rays have constant $v$. Two
+problems remain. The probe reaches the horizon at a finite value of $v$ but
+only as $u \to +\infty$, and the factor in front of $du\,dv$ goes to zero
+there. They turn out to be one problem, which shows up when that factor is
+rewritten. Solving the definition of $r_*$ for the logarithm gives
+$r/2M - 1 = e^{(r_* - r)/2M}$ outside the horizon, so
+
+$$
+1 - \frac{2M}{r}
+= \frac{2M}{r}\left(\frac{r}{2M} - 1\right)
+= \frac{2M}{r}\,e^{-r/2M}\,e^{r_*/2M}
+= \frac{2M}{r}\,e^{-r/2M}\;e^{-u/4M}\,e^{v/4M} ,
+$$
+
+using $r_* = (v - u)/2$ in the last step. The first two factors are harmless
+at $r = 2M$. All of the trouble is in $e^{-u/4M}$, which vanishes as
+$u \to \infty$ and depends on $u$ alone. A factor that depends on one
+coordinate alone can be absorbed into the differential of a new coordinate:
+
+$$
+e^{-u/4M}\,du = 4M\,dU \quad\text{with}\quad U = -e^{-u/4M},
+\qquad\qquad
+e^{v/4M}\,dv = 4M\,dV \quad\text{with}\quad V = e^{v/4M} .
+$$
+
+The line element becomes
+
+$$
+ds^2 = -\frac{32M^3}{r}\,e^{-r/2M}\,dU\,dV ,
+$$
+
+and its coefficient is finite and nonzero at $r = 2M$. The horizon, which sat
+at $u = +\infty$, is now at $U = 0$.
+
+```python marimo
+def _exponentiate(r0):
+    r, tau, t, U, V = infall(r0)
+    out = r > 2 * M
+    tau_h = tau[np.argmax(~out)]
+    marks = np.linspace(0, tau[-1], 15)
+    fig, (a, b) = figure(1, 2, figsize=(9, 3.6))
+    u = t[out] - tortoise(r[out])
+    a.plot(tau[out], u, color=BODY, lw=2)
+    mk = marks[marks < tau_h]
+    a.plot(mk, np.interp(mk, tau[out], u), "o", color=BODY, ms=4)
+    a.set_ylim(u[0] - 2, u[0] + 3.2 * tau[-1])
+    axes(a, r"probe's clock, $\tau/M$", "$u/M$")
+    b.plot(tau, U, color=BODY, lw=2)
+    b.plot(marks, np.interp(marks, tau, U), "o", color=BODY, ms=4)
+    b.axhline(0, color=INK, lw=1, ls="--")
+    b.set_ylim(-7 * U[-1], 1.6 * U[-1])
+    axes(b, r"probe's clock, $\tau/M$", "$U$")
+    for ax in (a, b):
+        ax.axvline(tau_h, color=INK, lw=1, ls="--")
+        ax.set_xlim(0, tau[-1] * 1.03)
+    b.text(tau_h - 0.02 * tau[-1], -6.6 * U[-1], "$r = 2M$", color=INK, fontsize=9, ha="right")
+    fig.tight_layout()
+    return fig
+
+_exponentiate(drop.value)
 ```
 
-Second, the line element. From `du = −4M dU/U` and `dv = 4M dV/V`:
+These are the two coordinates along the same fall. On the left, $u$ runs off
+to infinity as the probe's clock approaches the crossing. On the right, $U$
+reaches zero at the crossing with a finite slope and carries on to positive
+values. Positive values were never in the range of $-e^{-u/4M}$, so the probe
+has left the region that the original coordinates described and entered one
+that the new line element covers without difficulty.
 
-```markdown marimo
-$$ds^2 = -\left(1 - \frac{2M}{r}\right)\frac{-16M^2}{UV}\,dU\,dV
-= -\frac{32M^3}{r}\,e^{-r/2M}\,dU\,dV$$
-```
+We also need $r$ in terms of the new coordinates. The product $UV$ depends on
+$r$ alone:
 
-The factor in front of `dU dV` is finite and positive at `r = 2M`. Nothing
-goes wrong at the horizon now. The only remaining problem is `r = 0`, which is
-the true singularity.
+$$
+UV = -e^{(v-u)/4M} = -e^{r_*/2M} = \left(1 - \frac{r}{2M}\right)e^{r/2M} .
+$$
 
-**Step 4: extend.** By construction `U < 0` and `V > 0`, which covers only the
-outside of the black hole. But the final line element makes sense for any `U`
-and `V` at which `r` is positive. The right-hand side of the `UV` equation
-decreases steadily as `r` increases (its derivative is
-`−(r/4M²) e^(r/2M) < 0`), so each value of `UV` gives exactly one `r`.
-Reading off:
+The right-hand side decreases steadily as $r$ grows (its derivative is
+$-(r/4M^2)\,e^{r/2M}$), so each value of $UV$ corresponds to exactly one $r$.
+The horizon $r = 2M$ is $UV = 0$, which is the pair of lines $U = 0$ and
+$V = 0$. The singularity $r = 0$ is the curve $UV = 1$, and there is no
+spacetime beyond it.
 
-- the horizon `r = 2M` is `UV = 0`, the two lines `U = 0` and `V = 0`;
-- the singularity `r = 0` is `UV = 1`;
-- spacetime is every point with `UV < 1`.
+Finally, turn the picture so that time points up, with $T = (U + V)/2$ and
+$X = (V - U)/2$. These are the Kruskal–Szekeres coordinates, and in them
 
-**Step 5: time and space axes.** Setting `U = T − X` and `V = T + X` gives the
-Kruskal–Szekeres coordinates. Outside the horizon:
+$$
+ds^2 = \frac{32M^3}{r}\,e^{-r/2M}\left(-dT^2 + dX^2\right),
+\qquad
+T^2 - X^2 = \left(1 - \frac{r}{2M}\right)e^{r/2M} .
+$$
 
-```markdown marimo
-$$T = \sqrt{\frac{r}{2M} - 1}\; e^{r/4M} \sinh\frac{t}{4M}, \qquad
-X = \sqrt{\frac{r}{2M} - 1}\; e^{r/4M} \cosh\frac{t}{4M}$$
-```
-
-Inside the horizon (`r < 2M`), `r/2M − 1` is negative. Running the same steps
-with `1 − r/2M` swaps `sinh` and `cosh`.
-
-**Step 6: squash.** The line element is a positive factor times `−dU dV`,
-which is exactly the form flat spacetime had after step 1. Light moves at 45°
-in `(U, V)` everywhere, so the flat-space compactification applies unchanged:
-`p = f(U)`, `q = f(V)`.
-
-In code:
+In terms of the original coordinates, outside the horizon,
+$U = -\sqrt{r/2M - 1}\;e^{(r - t)/4M}$ and
+$V = \sqrt{r/2M - 1}\;e^{(r + t)/4M}$. Inside, the same steps go through with
+$1 - r/2M$ under the square root and $U$ positive. In code, with $M = 1$:
 
 ```python marimo echo=true output=false
 M = 1.0
 
 def kruskal(r, t):
-    """Schwarzschild (r, t) -> Kruskal (T, X), inside and outside the horizon."""
-    outside = r > 2 * M
+    """Schwarzschild (r, t) -> Kruskal (U, V), outside and inside the horizon."""
     a = np.sqrt(np.abs(r / (2 * M) - 1)) * np.exp(r / (4 * M))
-    T = np.where(outside, a * np.sinh(t / (4 * M)), a * np.cosh(t / (4 * M)))
-    X = np.where(outside, a * np.cosh(t / (4 * M)), a * np.sinh(t / (4 * M)))
-    return T, X
-
-def infall(r0, n=6000):
-    """Radial free fall from rest at r0, parametrised by the cycloid angle eta."""
-    eta = np.linspace(0, np.pi, n)
-    r = r0 / 2 * (1 + np.cos(eta))
-    tau = r0 / 2 * np.sqrt(r0 / (2 * M)) * (eta + np.sin(eta))  # proper time
-    k = np.sqrt(r0 / (2 * M) - 1)
-    with np.errstate(all="ignore"):
-        t = (2 * M * np.log(np.abs((k + np.tan(eta / 2)) / (k - np.tan(eta / 2))))
-             + 2 * M * k * (eta + r0 / (4 * M) * (eta + np.sin(eta))))
-        T, X = kruskal(r, t)
-    ok = np.isfinite(T) & np.isfinite(X)
-    return r[ok], tau[ok], T[ok] - X[ok], T[ok] + X[ok]
-
-def radius(uv, iters=80):
-    """Invert UV = (1 - r/2M) e^(r/2M) for r, by vectorised bisection."""
-    lo, hi = np.zeros_like(uv), np.full_like(uv, 60.0)
-    for _ in range(iters):
-        mid = (lo + hi) / 2
-        go_up = (1 - mid) * np.exp(mid) > uv  # left side decreases with r
-        lo, hi = np.where(go_up, mid, lo), np.where(go_up, hi, mid)
-    return 2 * M * (lo + hi) / 2
+    U = np.where(r > 2 * M, -a, a) * np.exp(-t / (4 * M))
+    V = a * np.exp(t / (4 * M))
+    return U, V
 ```
 
 ```python marimo output=false
-def schwarzschild_frame(ax, f, labels=True):
-    """Boundary, horizons and singularities of the extended Schwarzschild diagram."""
-    blank(ax, 2.3)
-    ax.set_ylim(-1.15, 1.15)
-    big = np.logspace(-6, 12, 800)
-    for su, sv in ((-1, 1), (1, -1)):
-        ax.plot(*to_penrose(su * big, np.full_like(big, sv * 1e12), f), color=INK, lw=1)
-        ax.plot(*to_penrose(np.full_like(big, su * 1e12), sv * big, f), color=INK, lw=1)
-    line = np.concatenate([-big[::-1], big])
-    ax.plot(*to_penrose(np.zeros_like(line), line, f), color=INK, lw=1, ls="--")
-    ax.plot(*to_penrose(line, np.zeros_like(line), f), color=INK, lw=1, ls="--")
-    for s in (1, -1):
-        ax.plot(*to_penrose(s * big, s / big, f), color=ACCENT, lw=3)
-    if labels:
-        label(ax, 0, 1.08, "singularity", fontsize=9, color=ACCENT)
-        label(ax, 0, -1.08, "singularity", fontsize=9, color=ACCENT)
-        label(ax, 0.75, -0.3, "our\nuniverse", fontsize=9)
-        label(ax, 0, 0.55, "black\nhole", fontsize=9)
-        label(ax, -0.75, -0.3, "other\nuniverse", fontsize=9)
-        label(ax, 0, -0.55, "white\nhole", fontsize=9)
-```
+_lam = np.linspace(-9, 9, 400)
 
-### A falling observer
+def r_curve(rc, flip=1):
+    """The curve r = rc in Kruskal (U, V); flip = -1 gives its mirror image."""
+    c = np.sqrt(abs(rc / (2 * M) - 1) * np.exp(rc / (2 * M)))
+    side = -1 if rc > 2 * M else 1
+    return flip * side * c * np.exp(-_lam), flip * c * np.exp(_lam)
 
-An observer falls in from rest at radius `r₀`. With no forces acting, they
-follow a **geodesic**. For radial geodesics, `t` doesn't appear in the line
-element, which gives a conserved energy per unit mass, `E`. Then use `τ` (the
-observer's own clock) as the parameter, which means `ds² = −dτ²` along the
-path. Together:
 
-```markdown marimo
-$$E = \left(1 - \frac{2M}{r}\right)\frac{dt}{d\tau},
-\qquad
-\left(\frac{dr}{d\tau}\right)^2 = E^2 - 1 + \frac{2M}{r}$$
-```
+def t_curve(tc, inside, flip=1):
+    """The curve t = tc, outside or inside the horizon."""
+    s = np.linspace(0, 1, 200) if inside else np.concatenate([np.linspace(0, 1, 100), np.geomspace(1, 1e6, 300)])
+    return flip * (1 if inside else -1) * s * np.exp(-tc / (4 * M)), flip * s * np.exp(tc / (4 * M))
 
-Starting at rest means `dr/dτ = 0` at `r₀`, so `E² = 1 − 2M/r₀` and
 
-```markdown marimo
-$$\left(\frac{dr}{d\tau}\right)^2 = \frac{2M}{r} - \frac{2M}{r_0}$$
-```
+R_LINES = (0.8, 1.4, 1.8, 2.4, 3, 3.6, 4.2)
+T_LINES = (-6, -4, -2, 0, 2, 4, 6)
 
-This is the same equation as Newtonian free fall. The substitution
-`r = (r₀/2)(1 + cos η)` solves it, with `η` running from 0 (start) to `π`
-(`r = 0`):
+def kruskal_grid(ax, draw, flips=(1, -1)):
+    """Lines of constant r and constant t, placed on the page by draw(U, V)."""
+    for flip in flips:
+        for rc in R_LINES:
+            ax.plot(*draw(*r_curve(rc, flip)), color=BODY, lw=0.8, alpha=0.7)
+        for tc in T_LINES:
+            ax.plot(*draw(*t_curve(tc, False, flip)), color=SLICE, lw=0.8, alpha=0.7)
+            ax.plot(*draw(*t_curve(tc, True, flip)), color=SLICE, lw=0.8, alpha=0.7)
 
-```markdown marimo
-$$r = \frac{r_0}{2}(1 + \cos\eta), \qquad
-\tau = \frac{r_0}{2}\sqrt{\frac{r_0}{2M}}\,(\eta + \sin\eta)$$
-```
 
-At `η = π`, the observer reaches the singularity after a finite proper time,
-`τ = (π/2) r₀ √(r₀/2M)`. Integrating `dt/dτ = E / (1 − 2M/r)` gives the far-away
-clock's reading, with `k = √(r₀/2M − 1)`:
-
-```markdown marimo
-$$t = 2M \ln\left|\frac{k + \tan(\eta/2)}{k - \tan(\eta/2)}\right|
-+ 2Mk\left[\eta + \frac{r_0}{4M}(\eta + \sin\eta)\right]$$
-```
-
-The logarithm diverges when `tan(η/2) = k`. Substituting into the formula for
-`r` shows that this is exactly `r = 2M`. So `t` goes to infinity at the
-horizon while `τ` stays finite: the observer's own clock reads a finite time
-at the crossing, but the far-away clock never gets there. Passing `(r, t)`
-through step 5 gives `(T, X)` at every point along the fall.
-
-**Light pulses.** The observer sends a light pulse outward at regular
-intervals of `τ`. An outgoing pulse has constant `u`, so constant `U`. That
-one number decides its fate:
-
-- `U < 0` (sent from outside): the pulse runs to `V → ∞`, which is `ℐ⁺`, and a
-  distant observer receives it.
-- `U > 0` (sent from inside): `V` can only grow until `UV = 1`, so the pulse
-  hits the singularity at `V = 1/U`.
-
-```python marimo output=false
-drop = mo.ui.slider(2.5, 6, step=0.25, value=4, label="drop radius r₀ (units of M)", full_width=True)
-pings = mo.ui.slider(4, 40, step=1, value=16, label="number of pings", full_width=True)
+extend = mo.ui.checkbox(value=False, label="include every point with UV < 1")
 ```
 
 ```python marimo
-def _black_hole(r0, n_pings, f):
-    fig, ax = plt.subplots(figsize=(8, 4.4))
-    schwarzschild_frame(ax, f, labels=False)
+def _kruskal(extended):
+    fig, (a, b) = figure(1, 2, figsize=(9, 4.6))
+    for rc in R_LINES:
+        a.axvline(rc, color=BODY, lw=0.8, alpha=0.7)
+    for tc in T_LINES:
+        a.axhline(tc, color=SLICE, lw=0.8, alpha=0.7)
+    a.axvline(2 * M, color=INK, lw=1, ls="--")
+    a.axvline(0, color=SING, lw=5)
+    a.set_xlim(0, 5)
+    a.set_ylim(-7, 7)
+    axes(a, "$r/M$", "$t/M$", "Schwarzschild coordinates")
+
+    lim = 2.6
+    b.set_aspect("equal")
+    b.set_xlim(-lim, lim)
+    b.set_ylim(-lim, lim)
+    kruskal_grid(b, lambda U, V: ((V - U) / 2, (V + U) / 2), flips=(1, -1) if extended else (1,))
+    X = np.linspace(-lim, lim, 300)
+    b.plot(X, X, color=INK, lw=1, ls="--")
+    b.plot(X, -X, color=INK, lw=1, ls="--")
+    b.plot(X, np.sqrt(1 + X**2), color=SING, lw=3)
+    if extended:
+        b.plot(X, -np.sqrt(1 + X**2), color=SING, lw=3)
+    label(b, 1.95, 2.3, r"$t=+\infty$", fontsize=8, rotation=45)
+    label(b, 1.95, -2.3, r"$t=-\infty$", fontsize=8, rotation=-45)
+    axes(b, "$X$", "$T$", "Kruskal coordinates")
+    fig.tight_layout()
+    return fig
+
+mo.vstack([_kruskal(extend.value), extend])
+```
+
+The left-hand panel is the old coordinate grid, and the right-hand panel shows
+where each of its lines goes. The outside of the black hole fills the wedge on
+the right, and the inside fills the wedge at the top, bounded above by the red
+hyperbola where $r = 0$. The dashed line $r = 2M$ of the old chart, where every
+value of $t$ was crammed together, has opened out into the diagonal $U = 0$.
+That diagonal corresponds to $t = +\infty$, which is why the old coordinates
+could never reach it.
+
+The colours show one more thing. Outside, the blue curves of constant $r$ run
+up the page: each is the history of an observer hovering at a fixed radius. In
+the upper wedge the blue curves run across the page. Inside the horizon $r$ is
+a time coordinate, and it decreases toward the future.
+
+## The rest of the solution
+
+The two wedges in the figure fill only the half-plane $V > 0$, because that is
+all the original coordinates ever labelled. The Kruskal line element knows
+nothing of that restriction. It is perfectly well behaved wherever $UV$ is
+less than 1.
+
+There is a good reason to take the larger region seriously. Inside the
+half-plane there are free-fall paths that, traced backward, run
+into the edge $V = 0$ after a finite proper time. The curvature there is finite,
+and nothing marks the spot. A spacetime in which paths stop for no reason is
+incomplete, and the usual requirement is that a path may end only at a genuine
+singularity. Extending the solution until that holds gives the maximal
+extension, found by Kruskal and by Szekeres in 1960, and it is every point with
+$UV$ less than 1. Tick the box under the figure above to add the rest.
+
+That makes four regions. The right-hand wedge is the outside of the black
+hole, which we will call our universe. The top wedge is the black hole. The
+left wedge is a second exterior with exactly the same geometry as ours, the
+other universe. The bottom wedge is a white hole, the black hole run backward
+in time: it begins at a singularity in the past, and everything inside it must
+leave.
+
+The Kruskal line element is a positive factor times $-dU\,dV$, which is the
+form flat spacetime had before it was squashed. So the last step is the one
+already built: $p = f(U)$ and $q = f(V)$.
+
+```python marimo output=false
+def schwarzschild_frame(ax, f, s=1.0, zoom=2.6, names=True):
+    """Horizons, singularities and outer edge of the extended diagram."""
+    blank(ax, 2.3)
+    draw = lambda U, V: morph(U, V, f, s, zoom)
+    big = np.concatenate([[0], np.logspace(-6, 12, 800)])
+    line = np.concatenate([-big[::-1], big])
+    ax.plot(*draw(np.zeros_like(line), line), color=INK, lw=1, ls="--")
+    ax.plot(*draw(line, np.zeros_like(line)), color=INK, lw=1, ls="--")
+    for sign in (1, -1):
+        ax.plot(*draw(sign * big[1:], sign / big[1:]), color=SING, lw=3)
+    top = draw(big[1:], 1 / big[1:])[1].max() if s == 1 else 1.4   # some f bow the singularity
+    ax.set_ylim(-top - 0.2, top + 0.2)
+    if s == 1:
+        label(ax, 0, top + 0.1, "singularity, $r=0$", color=SING, fontsize=9)
+        for su, sv in ((-1, 1), (1, -1)):
+            ax.plot(*draw(su * big, np.full_like(big, sv * 1e12)), color=INK, lw=1)
+            ax.plot(*draw(np.full_like(big, su * 1e12), sv * big), color=INK, lw=1)
+    if names:
+        label(ax, *draw(-0.9, 0.9), "our\nuniverse", fontsize=9)
+        label(ax, *draw(0.45, 0.45), "black\nhole", fontsize=9)
+        label(ax, *draw(0.9, -0.9), "other\nuniverse", fontsize=9)
+        label(ax, *draw(-0.45, -0.45), "white\nhole", fontsize=9)
+    return draw
+
+
+kruskal_s = mo.ui.slider(0, 1, step=0.02, value=1, label="squash", full_width=True)
+```
+
+```python marimo
+def _penrose(s, f):
+    fig, ax = figure(figsize=(8, 5.2))
+    draw = schwarzschild_frame(ax, f, s, names=s > 0.97)
+    kruskal_grid(ax, draw)
+    if s > 0.97:
+        label(ax, 1.6, 0.62, r"$\mathscr{I}^+$")
+        label(ax, 1.6, -0.62, r"$\mathscr{I}^-$")
+        label(ax, 2.15, 0, "$i^0$")
+    fig.tight_layout()
+    return fig
+
+mo.vstack([kruskal_s, _penrose(kruskal_s.value, compactify)])
+```
+
+This is the Penrose diagram of the full Schwarzschild solution. Each exterior
+is a diamond like the flat one, with its own $i^0$ and $\mathscr{I}^\pm$ on
+the outer side and horizons on the inner side, and the two are joined through
+the middle. The horizons are the dashed 45° lines, which makes them the paths
+of light rays.
+
+The singularities are horizontal. A horizontal line in one of these diagrams
+is a moment, so for everything inside the black hole the singularity lies in
+the future, as a time that arrives, and for the white hole it lies in the past.
+With the arctangent the two singularities come out exactly straight, because
+$\arctan U + \arctan(1/U) = \pi/2$ for positive $U$, which puts the whole curve
+$UV = 1$ at the same height. That is the convenience mentioned earlier, and
+$s/(1+|s|)$ happens to share it. The other two functions bow the singularities
+outward and leave everything that matters unchanged: the 45° lines, and which
+regions border which.
+
+## What a distant observer sees
+
+Now drop the probe again, and have it send a pulse of light outward at equal
+intervals of its own time. An outgoing pulse has constant $U$, and that single
+number settles where the pulse goes. If it was sent from outside the horizon,
+$U$ is negative, $V$ can increase without limit, and the pulse runs out to
+$\mathscr{I}^+$, where a distant observer can receive it. If it was sent from
+inside, $U$ is positive, and $V$ can only increase until $UV = 1$. The pulse
+ends on the singularity at $V = 1/U$.
+
+```python marimo output=false
+def shifted_fall(r0, v_cross=None):
+    """infall(r0), shifted in t to slide the horizon crossing along the horizon."""
+    r, tau, t, U, V = infall(r0)
+    v_h = V[np.argmax(U >= 0)]
+    b = np.sqrt(v_h) if v_cross is None else v_h / v_cross
+    return r, tau, t, U * b, V / b
+
+
+pings = mo.ui.slider(4, 40, step=1, value=16, label="number of pulses", full_width=True)
+```
+
+```python marimo
+def _pings(r0, n, f):
+    fig, (a, b) = figure(1, 2, figsize=(9.5, 4.3), gridspec_kw={"width_ratios": [1.9, 1]})
+    schwarzschild_frame(a, f, names=False)
     for rc in (2.25, 2.75, 3.5, 5):
-        c = np.sqrt((rc / (2 * M) - 1) * np.exp(rc / (2 * M)))
-        e = np.exp(np.linspace(-15, 15, 600))
-        ax.plot(*to_penrose(-c / e, c * e, f), color=FAINT, lw=0.8)
+        a.plot(*to_penrose(*r_curve(rc), f), color=FAINT, lw=0.8)
+    r, tau, t, U, V = shifted_fall(r0)
+    sent = np.linspace(0, tau[-1], n, endpoint=False)
+    idx = np.searchsorted(tau, sent)
+    for i in idx:
+        if U[i] < 0:   # sent from outside: runs out to scri+
+            vs = V[i] + np.concatenate([[0], np.geomspace(1e-4, 1e12, 400)])
+            a.plot(*to_penrose(np.full_like(vs, U[i]), vs, f), color=LIGHT, lw=1)
+        else:          # sent from inside: ends on the singularity at V = 1/U
+            vs = np.linspace(V[i], 1 / U[i], 300)
+            a.plot(*to_penrose(np.full_like(vs, U[i]), vs, f), color=LIGHT, lw=1, alpha=0.35)
+    a.plot(*to_penrose(U, V, f), color=BODY, lw=2.2)
+    a.plot(*to_penrose(U[idx], V[idx], f), "o", color=BODY, ms=3.5)
+    label(a, 1.6, 0.62, r"$\mathscr{I}^+$")
 
-    r, tau, U, V = infall(r0)
-    b = np.sqrt(V[np.argmax(U >= 0)])  # time shift = boost; see note below
-    U, V = U * b, V / b
-    ax.plot(*to_penrose(U, V, f), color=INK, lw=2.2)
-
-    reached = 0
-    for tp in np.linspace(0, tau[-1], n_pings, endpoint=False):
-        i = np.searchsorted(tau, tp)
-        u0, v0 = U[i], V[i]
-        escapes = u0 < 0
-        if escapes:
-            vs = v0 + np.concatenate([[0], np.geomspace(1e-4, 1e12, 400)])
-        else:
-            vs = np.linspace(v0, 1 / u0, 300)
-        reached += escapes
-        ax.plot(*to_penrose(np.full_like(vs, u0), vs, f), color=LIGHT if escapes else FAINT, lw=1)
-
-    label(ax, 0, 1.08, "singularity", fontsize=9, color=ACCENT)
-    label(ax, 1.45, 0.8, r"$\mathscr{I}^+$")
+    escaped = idx[U[idx] < 0]
+    u = t[escaped] - tortoise(r[escaped])
+    b.plot(sent, sent / np.sqrt(1 - 2 * M / r0), color=INK, lw=1, ls="--")
+    b.plot(tau[escaped], u - u[0], "o", color=LIGHT, ms=4)
+    tau_h = tau[np.argmax(U >= 0)]
+    b.axvline(tau_h, color=INK, lw=1, ls="--")
+    b.set_xlim(0, tau[-1])
+    b.set_ylim(0, 4 * tau[-1])
+    axes(b, r"sent at $\tau/M$", "received, $t/M$ after the first", "when each pulse arrives far away")
     fig.tight_layout()
 
-    t_horizon = tau[np.argmax(r <= 2 * M)]
-    stats = mo.md(
-        f"Falling from **r₀ = {r0:g}M**, the observer crosses the horizon after "
-        f"**{t_horizon:.1f}M** of their own time and reaches the singularity at "
-        f"**{tau[-1]:.1f}M**. Of {n_pings} pings, **{reached}** reach distant "
-        f"observers. The other {n_pings - reached} don't."
-    )
-    return mo.vstack([fig, stats])
+    lost = n - len(escaped)
+    return mo.vstack([fig, mo.md(
+        f"Of {n} pulses, **{len(escaped)}** reach $\\mathscr{{I}}^+$ and **{lost}** "
+        f"end{'s' if lost == 1 else ''} on the singularity. The probe crosses the horizon at "
+        f"$\\tau = {tau_h:.2f}M$ and reaches the singularity at ${tau[-1]:.2f}M$."
+    )])
 
-mo.vstack([drop, pings, _black_hole(drop.value, pings.value, compactify)])
+mo.vstack([drop, pings, _pings(drop.value, pings.value, compactify)])
 ```
 
-What the diagram shows:
+On the left the probe's worldline crosses the horizon as it would cross any
+other 45° line, with nothing to mark the moment. The pulses sent before the
+crossing reach $\mathscr{I}^+$ at points that climb toward its top corner. The
+right-hand panel shows when they arrive. The dashed line is the schedule they
+would keep if the probe had stayed hovering at $r_0$, and the real arrivals
+pull away from it, slowly at first and then without limit. Near the horizon
+$u \approx -4M\ln(\tau_h - \tau)$, where $\tau_h$ is the crossing time, so a
+pulse sent a tenth as long before the crossing arrives about $9.2M$ later. The
+pulse sent at the crossing itself travels along the horizon and never arrives.
 
-- **Nothing happens at the horizon.** It's a 45° line. The falling observer
-  crosses it in finite time by their own clock.
-- **Distant observers never see the crossing.** Pings sent before it reach
-  `ℐ⁺`, but each one arrives later than the last, and the ping sent exactly at
-  the horizon never arrives at all. That's why the object appears to freeze at
-  the horizon from far away.
-- **Inside, the singularity is in the future, not at a location.** It's a
-  horizontal line. Every path inside the horizon ends on it, including outgoing
-  light. Avoiding it would be like avoiding next Tuesday.
+From far away, then, the probe appears to slow down and hang just outside
+$r = 2M$, with its signals arriving at ever longer intervals. This settles the
+disagreement in the earlier figure. The infinite coordinate time was a
+statement about when news of the crossing reaches a distant observer. The fall
+itself takes the finite time on the probe's clock.
 
-**How it's drawn.** The free-fall path uses the textbook closed form: `r` and
-proper time `τ` are both simple functions of a cycloid angle `η`, so there's no
-differential equation to integrate. The Schwarzschild time `t` has a log term
-that goes to infinity at the horizon. The code computes it anyway, gets
-`inf × 0 = NaN` at that one point, and drops it with `np.isfinite`. You can see
-the coordinate singularity in the code: one bad sample, while `T` and `X` on
-either side of it are finite and smooth.
+## Which regions can signal which
 
-Inside the horizon, `kruskal` swaps `sinh` and `cosh`. That's because `r` and
-`t` swap roles inside: `r` becomes the time coordinate, which is why it can
-only decrease.
+A signal follows a path along which $ds^2 \le 0$ at every step. In Kruskal
+coordinates $ds^2$ is $-dU\,dV$ times a positive factor, so the condition is
+$dU\,dV \ge 0$: along a signal, $U$ and $V$ change in the same direction. A
+path heading into the future has $T = (U+V)/2$ increasing, so neither of them
+can decrease.
 
-The pulse test in the code is literally `escapes = u0 < 0`, and pulses that
-don't escape are drawn from `V₀` to `1/U₀`.
+The converse holds too. Any event with $U \ge U_0$ and $V \ge V_0$ can be
+reached from $(U_0, V_0)$ by following a light ray of constant $U$ and then one
+of constant $V$. So the set of events that $(U_0, V_0)$ can influence, its
+causal future, is exactly
 
-The line `b = np.sqrt(...)` shifts the moment of the drop. Shifting `t` by a
-constant `c` shifts `u` and `v` both by `c`, so `U → e^(−c/4M) U` and
-`V → e^(c/4M) V`. The product `UV`, and therefore `r` and the whole geometry,
-is unchanged. It's an exact symmetry, so the code uses it to move the plunge to
-the middle of the diagram. With `arctan`, an unshifted drop from `r₀ = 4M`
-starts at `V ≈ 2.7` and hits the horizon where `arctan V` is already close to
-`π/2`, squeezing the whole fall into a corner.
+$$
+\{\,U \ge U_0,\;\; V \ge V_0,\;\; UV < 1\,\} .
+$$
 
-## Extending the solution
+On the diagram that is the wedge opening upward from the event between its two
+45° lines, and the events that can influence it fill the wedge opening
+downward. Motion around the sphere, which we have been ignoring, adds the
+positive term $r^2 d\Omega^2$ to $ds^2$. That uses up some of a signal's
+allowance without letting it reach anything new.
 
-The diagram above has three more regions that the falling observer never
-enters. They come from step 4. The line element is valid at every point with
-`UV < 1`, not just the quadrant `U < 0 < V` we started from. Stopping at
-`U = 0` or `V = 0` would leave free-fall paths that end partway along for no
-physical reason. The curvature is finite there, so nothing stops them. The
-standard requirement is that a geodesic may end only at a genuine singularity.
-Extending the solution until that holds is called the **maximal extension**,
-and it fills all four quadrants of the `(U, V)` plane:
+```python marimo output=false
+_table = np.sinh(np.linspace(-40, 40, 20001))
 
-- **Our universe** (`U < 0 < V`): the outside of the black hole.
-- **The black hole** (`U, V > 0`): everything in it ends at the future singularity.
-- **The other universe** (`U > 0 > V`): a second complete exterior, with its
-  own infinity.
-- **The white hole** (`U, V < 0`): the black hole run backwards in time.
-  It starts at a past singularity, and everything inside it must leave.
+def from_penrose(p, f):
+    """Undo one squash by interpolating a lookup table, so any f will do."""
+    edge = f(np.array(1e12))
+    return np.interp(p, f(_table) / edge, _table)
 
-To see which regions can talk to each other, work out where a signal can go.
-A signal travels on a **causal** path, one with `ds² ≤ 0` at every step. In
-Kruskal coordinates, with `Ω² = (32M³/r) e^(−r/2M) > 0`:
 
-```markdown marimo
-$$ds^2 = -\Omega^2\,dU\,dV \le 0
-\quad\Longleftrightarrow\quad dU\,dV \ge 0$$
-```
-
-So along a causal path, `dU` and `dV` always have the same sign. A path
-heading into the future has `T = (U + V)/2` increasing, which means both are
-non-negative. **Along any signal, `U` and `V` never decrease.**
-
-The converse also holds. Any point with `U ≥ U₀` and `V ≥ V₀` can be reached by
-following a light ray of constant `V` and then one of constant `U`. So the
-**causal future** of an event `(U₀, V₀)`, everything it can influence, is
-exactly the quadrant
-
-```markdown marimo
-$$J^+(U_0, V_0) = \{\, U \ge U_0,\; V \ge V_0,\; UV < 1 \,\}$$
-```
-
-The causal past is the opposite quadrant. Adding angular motion contributes
-`+r² dΩ² ≥ 0` to `ds²`, which only makes a path harder to keep causal, so it
-can't reach anything extra. Pick a starting point:
-
-```python marimo echo=true output=false
-def causal_masks(U0, V0, f, n=500):
-    """Grid of points in the diagram, plus where (U0, V0) can signal and be signalled from."""
+def causal_masks(U0, V0, f, n=400):
+    """A grid of points on the diagram, and which of them (U0, V0) can signal or hear from."""
     p = np.linspace(-0.998, 0.998, n)
     P, Q = np.meshgrid(p, p)
     U, V = from_penrose(P, f), from_penrose(Q, f)
-    spacetime = U * V < 1                       # beyond UV = 1 is past the singularity
+    spacetime = U * V < 1
     future = spacetime & (U >= U0) & (V >= V0)
     past = spacetime & (U <= U0) & (V <= V0)
     return Q - P, Q + P, U, V, future, past
-```
 
-```python marimo output=false
-event = mo.ui.dropdown(
-    options={
-        "our universe": (-1.0, 1.0),
-        "inside the black hole": (0.4, 0.4),
-        "the other universe": (1.0, -1.0),
-        "inside the white hole": (-0.4, -0.4),
-    },
-    value="our universe",
-    label="start a signal from",
-)
-show_past = mo.ui.checkbox(value=False, label="also show what can reach it")
+
+event_x = mo.ui.slider(-1.8, 1.8, step=0.05, value=1.0, label="event: left to right", full_width=True)
+event_y = mo.ui.slider(-0.9, 0.9, step=0.05, value=-0.2, label="event: past to future", full_width=True)
+show_past = mo.ui.checkbox(value=False, label="also shade what can signal it")
 ```
 
 ```python marimo
-def _causal(U0, V0, with_past, f):
+def _causal(x0, y0, with_past, f):
+    p0, q0 = np.clip([(y0 - x0) / 2, (y0 + x0) / 2], -0.97, 0.97)
+    U0, V0 = from_penrose(p0, f), from_penrose(q0, f)
     X, Y, U, V, future, past = causal_masks(U0, V0, f)
-    fig, ax = plt.subplots(figsize=(8, 4.4))
+    fig, ax = figure(figsize=(8, 4.4))
     schwarzschild_frame(ax, f)
     ax.contourf(X, Y, future.astype(float), levels=[0.5, 1.5], colors=[LIGHT], alpha=0.35)
     if with_past:
-        ax.contourf(X, Y, past.astype(float), levels=[0.5, 1.5], colors=[PAST], alpha=0.3)
-    ax.plot(*to_penrose(U0, V0, f), "o", color=ACCENT, ms=8)
+        ax.contourf(X, Y, past.astype(float), levels=[0.5, 1.5], colors=[BODY], alpha=0.3)
+    ax.plot(q0 - p0, q0 + p0, "o", color=INK, ms=7)
     fig.tight_layout()
 
     regions = {
@@ -675,176 +1024,257 @@ def _causal(U0, V0, with_past, f):
         "the other universe": (U > 0) & (V < 0),
         "the white hole": (U < 0) & (V < 0),
     }
+    if U0 * V0 >= 1:
+        return mo.vstack([fig, mo.md("That point is beyond the singularity.")])
     reach = [name for name, m in regions.items() if (future & m).any()]
     heard = [name for name, m in regions.items() if (past & m).any()]
-    text = f"Signals from here can reach: **{', '.join(reach)}**."
+    text = f"Signals from here can reach **{', '.join(reach)}**."
     if with_past:
-        text += f" Signals can arrive here from: **{', '.join(heard)}**."
+        text += f" Signals can arrive here from **{', '.join(heard)}**."
     return mo.vstack([fig, mo.md(text)])
 
-mo.vstack([mo.hstack([event, show_past], justify="start", gap=2),
-           _causal(*event.value, show_past.value, compactify)])
+mo.vstack([event_x, event_y, show_past,
+           _causal(event_x.value, event_y.value, show_past.value, compactify)])
 ```
 
-Work through each option:
+Moving the event around the diagram gives the whole causal structure. From
+anywhere in our universe the orange wedge covers part of our universe and part
+of the black hole, and it never extends to the left of the centre. The other
+universe gives the mirror image, so the two exteriors cannot exchange a signal
+in either direction. Their wedges do overlap inside the black hole: an
+observer from each side could jump in, and the two could meet before both
+reach the singularity. From inside the black hole the wedge contains only more
+of the black hole. The white hole is the reverse. An event there can signal
+both universes and the black hole, and with the second shading turned on you
+can see that only the white hole itself can signal it, so nothing from either
+universe can enter.
 
-- **From our universe**, you can reach our universe and the black hole. You
-  can never reach the other universe or the white hole.
-- **From the other universe**, the result is the mirror image. The two
-  exteriors can't exchange a signal. An observer from each side can jump in and
-  meet inside the black hole, then both reach the singularity shortly after.
-- **From inside the black hole**, the only place to go is further inside.
-- **From the white hole**, you can reach everything. Turn on the second option
-  for the white hole and you'll see that nothing can arrive there except from
-  its own past. It's a region nothing can enter and everything leaves.
+## The bridge
 
-**How it's drawn.** The shading is a mask over a 500 × 500 grid of `(p, q)`
-points, converted back to `(U, V)` with `from_penrose` and tested against the
-two inequalities. `contourf` with a single level shades the `True` cells. The
-grid is a grid in the diagram's own null coordinates, so after the 45° rotation
-the shaded areas come out as diamonds with sharp edges. The list of reachable
-regions isn't hard-coded: the code checks which quadrants the mask overlaps.
+The horizontal line $T = 0$ runs from the $i^0$ of the other universe to the
+$i^0$ of ours, through the point where the horizons cross. It is all of space
+at one moment of Kruskal time. Moving along it from the right, $r$ decreases
+from infinity to $2M$ at the centre and then increases again on the far side.
+Space at that moment consists of two infinite exteriors joined at a sphere of
+radius $2M$, with no interior at all. This is the Einstein–Rosen bridge.
 
-## The wormhole
+The bridge changes with time. On the slice $T = T_0$ we have $U = T_0 - X$ and
+$V = T_0 + X$, so $UV = T_0^2 - X^2$. Since $r$ decreases as $UV$ increases,
+the narrowest sphere on the slice is at $X = 0$, and its radius solves
 
-At `T = 0`, a slice of constant time runs from the far edge of our universe to
-the far edge of the other one, straight across the middle of the diagram.
-Every point on that slice is outside both horizons. Measuring the radius `r`
-along it gives the shape of space at that moment: a tube that narrows to a
-throat at `r = 2M` and widens again on the other side. This is the
-Einstein–Rosen bridge.
+$$
+\left(1 - \frac{r_\text{throat}}{2M}\right)e^{r_\text{throat}/2M} = T_0^2 .
+$$
 
-It changes with time. Move the slice forward:
+At $T_0 = 0$ the left side must vanish, which gives the full $2M$. As $T_0$
+approaches 1 from below, or $-1$ from above, the throat radius falls to zero.
+
+To draw the slice as a surface, keep one of the two angles, so that each sphere
+becomes a circle of circumference $2\pi r$, and stack the circles so that
+distances measured along the surface equal distances measured along the slice.
+On the slice the line element reduces to $\frac{32M^3}{r}e^{-r/2M}\,dX^2$, and
+a surface of revolution with height $z$ has $dr^2 + dz^2$, so the height
+follows from
+
+$$
+dz^2 = \frac{32M^3}{r}\,e^{-r/2M}\,dX^2 - dr^2 .
+$$
+
+At $T_0 = 0$ this integrates to $z^2 = 8M(r - 2M)$, a parabola on its side
+spun around the axis, which is known as Flamm's paraboloid.
 
 ```python marimo output=false
-slice_T = mo.ui.slider(0, 1.4, step=0.02, value=0, label="Kruskal time T", full_width=True)
+def bridge(T0, n=300, xmax=3.2):
+    """Radius r and embedding height z along the slice T = T0, from the throat outward."""
+    X = xmax * np.linspace(0, 1, n) ** 2
+    r = radius(T0**2 - X**2)
+    Xm = (X[1:] + X[:-1]) / 2                                   # midpoints, for the integral
+    rm = np.maximum(radius(T0**2 - Xm**2), 1e-9)
+    stretch = 32 * M**3 / rm * np.exp(-rm / (2 * M))            # the factor multiplying dX^2
+    slope = 8 * M**2 * Xm * np.exp(-rm / (2 * M)) / rm          # dr/dX
+    dz = np.sqrt(np.maximum(stretch - slope**2, 0)) * np.diff(X)
+    return X, r, np.concatenate([[0], np.cumsum(dz)])
+
+
+slice_T = mo.ui.slider(-1, 1, step=0.02, value=0, label="Kruskal time T of the slice", full_width=True)
 ```
 
 ```python marimo
 def _bridge(T0, f):
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9, 3.8), gridspec_kw={"width_ratios": [1.4, 1]})
-    schwarzschild_frame(left, f)
+    plt.close("all")
+    fig = plt.figure(figsize=(9.5, 4.4))
+    left = fig.add_axes([0.0, 0.05, 0.56, 0.9])
+    schwarzschild_frame(left, f, names=False)
+    side = -0.35 if T0 >= 0 else 0.35     # keep the names clear of the slice
+    label(left, 1.0, side, "our\nuniverse", fontsize=9)
+    label(left, -1.0, side, "other\nuniverse", fontsize=9)
+    Xs = np.sinh(np.linspace(-14, 14, 2000))
+    left.plot(*to_penrose(T0 - Xs, T0 + Xs, f), color=SLICE, lw=2.2)
 
-    Xs = np.sinh(np.linspace(-14, 14, 4000))
-    Us, Vs = T0 - Xs, T0 + Xs
-    cut = Us * Vs >= 1
-    Us[cut], Vs[cut] = np.nan, np.nan
-    left.plot(*to_penrose(Us, Vs, f), color=LIGHT, lw=2.2)
+    ax = fig.add_axes([0.5, -0.08, 0.52, 1.16], projection="3d")
+    X, r, z = bridge(T0)
+    throat = r[0]
+    rows = np.unique(np.searchsorted(r, np.linspace(throat, 7.0, 15)).clip(0, len(r) - 1))
+    r, z = r[rows], z[rows]
+    phi = np.linspace(0, 2 * np.pi, 49)
+    for sign in (1, -1):
+        ax.plot_wireframe(np.outer(r, np.cos(phi)), np.outer(r, np.sin(phi)),
+                          sign * np.outer(z, np.ones_like(phi)),
+                          rstride=1, cstride=2, color=SLICE, lw=0.6, alpha=0.7)
+    ax.plot(throat * np.cos(phi), throat * np.sin(phi), 0 * phi, color=INK, lw=2)
+    ax.set_xlim(-6, 6)
+    ax.set_ylim(-6, 6)
+    ax.set_zlim(-7.5, 7.5)
+    ax.set_box_aspect((1, 1, 1.25), zoom=1.5)
+    ax.view_init(elev=12, azim=-60)
+    ax.set_axis_off()
+    ax.text2D(0.5, 0.93, "our universe", transform=ax.transAxes, color=INK, fontsize=9, ha="center")
+    ax.text2D(0.5, 0.02, "other universe", transform=ax.transAxes, color=INK, fontsize=9, ha="center")
 
-    X = np.linspace(-4, 4, 1601)
-    uv = T0**2 - X**2
-    r = np.where(uv < 1, radius(np.minimum(uv, 1 - 1e-12)), np.nan)
-    right.fill_between(X, -r, r, color=LIGHT, alpha=0.3, lw=0)
-    right.plot(X, r, color=LIGHT, lw=1.5)
-    right.plot(X, -r, color=LIGHT, lw=1.5)
-    right.axhline(2 * M, color=INK, lw=0.8, ls="--")
-    right.axhline(-2 * M, color=INK, lw=0.8, ls="--")
-    right.set_xlim(-4, 4)
-    right.set_ylim(-6.5, 6.5)
-    right.set_xlabel("position along the slice (Kruskal X)", color=INK)
-    right.set_ylabel("radius r / M", color=INK)
-    right.tick_params(colors=INK)
-    for spine in right.spines.values():
-        spine.set_color(FAINT)
-    right.set_title("shape of space at this moment", color=INK)
-    fig.tight_layout()
-
-    if T0 < 1:
-        msg = f"Throat radius: **{radius(np.array([T0**2]))[0]:.2f}M**. The two universes are connected."
+    if throat > 1e-3:
+        msg = f"Throat radius **{throat:.2f}M**."
     else:
-        msg = "The throat has reached **r = 0**. The slice now hits the singularity, and the two universes are disconnected."
+        msg = "The throat has closed to **r = 0**. The slice touches the singularity."
     return mo.vstack([fig, mo.md(msg)])
 
 mo.vstack([slice_T, _bridge(slice_T.value, compactify)])
 ```
 
-The math behind the tube, step by step:
+The throat opens out of the past singularity at $T = -1$, widens to $2M$ at
+$T = 0$, and closes again at $T = 1$. Beyond that a slice of constant $T$ runs
+into the singularity and comes apart into two pieces, one for each universe.
 
-1. On the slice `T = T₀`, `U = T₀ − X` and `V = T₀ + X`, so
-   `UV = T₀² − X²`.
-2. `r` decreases as `UV` increases (step 4 above). So the narrowest point is
-   where `UV` is largest, at `X = 0`, where `UV = T₀²`.
-3. The throat radius therefore solves
+The bridge is real geometry, and yet nothing can go through it. To get from
+our universe, where $U$ is negative and $V$ positive, to the other one, where
+the signs are reversed, $V$ would have to decrease, and the previous section
+showed that it cannot along any signal. In terms of the picture, the throat
+closes faster than light can run through it. Anything that tries is still in
+the throat when it shuts, and ends at the singularity.
 
-```markdown marimo
-$$\left(1 - \frac{r_{\text{throat}}}{2M}\right)e^{r_{\text{throat}}/2M} = T_0^2$$
+## Charge and spin
+
+Give the black hole electric charge (the Reissner–Nordström solution) or spin
+(the Kerr solution) and the extended diagram no longer closes off at a
+horizontal singularity. Inside the outer horizon there is a second, inner
+horizon. Beyond that, the singularity is a vertical line on the diagram, which
+makes it a place that a traveller can steer clear of. The solution then
+continues upward through a white hole into a new exterior region with its own
+black hole, and the pattern repeats without end.
+
+```python marimo
+def _tower():
+    fig, ax = figure(figsize=(5, 7.6))
+    ax.set_aspect("equal")
+    ax.set_xlim(-2.3, 2.3)
+    ax.set_ylim(-1.6, 6.6)
+    ax.axis("off")
+    for y0 in (-4, 0, 4, 8):
+        for sx in (1, -1):
+            ax.plot([0, sx], [y0, y0 + 1], color=INK, lw=1, ls="--")           # outer horizon
+            ax.plot([0, sx], [y0, y0 - 1], color=INK, lw=1, ls="--")
+            ax.plot([sx, 2 * sx, sx], [y0 + 1, y0, y0 - 1], color=INK, lw=1)   # infinity
+            ax.plot([0, sx], [y0 + 2, y0 + 1], color=INK, lw=1, ls=":")        # inner horizon
+            ax.plot([0, sx], [y0 + 2, y0 + 3], color=INK, lw=1, ls=":")
+            ax.plot([sx, sx], [y0 + 1, y0 + 3], color=SING, lw=3)              # singularity
+    label(ax, 1.3, 0, "our\nuniverse", fontsize=9)
+    label(ax, -1.1, 0, "other\nuniverse", fontsize=9)
+    label(ax, -0.1, 1, "black\nhole", fontsize=9)
+    label(ax, -0.1, 3, "white\nhole", fontsize=9)
+    label(ax, 1.3, 4, "a new\nuniverse", fontsize=9)
+    label(ax, -1.1, 4, "and\nanother", fontsize=9)
+    label(ax, -0.1, 5, "black\nhole", fontsize=9)
+    label(ax, 1.22, 2, "singularity", fontsize=9, color=SING, rotation=90)
+    label(ax, -1.22, 2, "singularity", fontsize=9, color=SING, rotation=90)
+    label(ax, -0.4, 0.6, "outer horizon", fontsize=8, rotation=-45)
+    label(ax, -0.4, 1.4, "inner horizon", fontsize=8, rotation=45)
+    ys = np.linspace(-0.7, 4.6, 400)
+    xs = np.interp(ys, [-0.7, 0.2, 1.5, 2.0, 2.5, 3.7, 4.6], [0.75, 0.72, 0.42, 0.38, 0.42, 0.62, 0.78])
+    xs = np.convolve(np.pad(xs, 30, mode="edge"), np.ones(61) / 61, mode="valid")
+    ax.plot(xs, ys, color=BODY, lw=2)
+    ax.annotate("", xy=(xs[-1] + 0.02, ys[-1] + 0.12), xytext=(xs[-1], ys[-1]),
+                arrowprops=dict(arrowstyle="-|>", color=BODY, lw=2))
+    fig.tight_layout()
+    return fig
+
+_tower()
 ```
 
-4. Check the endpoints. At `T₀ = 0`, the left side is zero, so
-   `r_throat = 2M`. At `T₀ = 1`, the left side equals 1, which happens only at
-   `r_throat = 0`, the singularity.
-5. For `T₀ > 1`, every point with `X² < T₀² − 1` has `UV > 1`. Those points
-   are beyond the singularity and not part of spacetime, so the slice breaks in
-   two.
+Unlike the other figures, this one is a schematic drawn directly from the
+known layout of the regions, with no coordinates computed. The blue path is
+one traveller who falls through both horizons, passes the singularity at a
+distance, and comes out in a universe that was not on the map when they set
+off.
 
-So the throat is widest (`2M`) at `T = 0`, shrinks as `T` increases, and
-pinches off at `T = 1`. After that the two universes aren't connected. Running
-`T` backwards gives the same thing in reverse: the bridge opens out of the past
-singularity and closes into the future one.
+## What survives in a real collapse
 
-The bridge is real geometry, but you can't travel through it. Getting from our
-universe (`U < 0 < V`) to the other one (`U > 0 > V`) means `V` must go from
-positive to negative. The previous section showed that `V` never decreases
-along a signal. Put physically: the throat closes before light can cross it,
-and anything that tries ends up in the black hole.
+Very little of the extended structure describes black holes that exist. A
+black hole made by a collapsing star has matter in it, and the Schwarzschild
+solution holds only in the vacuum outside that matter. The surface of a
+collapsing ball of pressureless dust follows the same free-fall path as the
+probe, so we can draw it on the diagram and discard everything on the star's
+side of it.
 
-**How it's drawn.** A slice of constant `T` is a horizontal line in the
-`(T, X)` plane, so the code builds it as `U = T − X`, `V = T + X` and blanks
-every point where `UV ≥ 1` by setting it to `NaN`. Matplotlib leaves a gap
-wherever it finds a `NaN`. That's why, past `T = 1`, the orange slice breaks
-into two pieces with no extra code.
+```python marimo
+def _collapse(r0, f):
+    fig, ax = figure(figsize=(8, 4.4))
+    schwarzschild_frame(ax, f, names=False)
+    r, tau, t, U, V = shifted_fall(r0, v_cross=0.35)
+    grow = np.exp(np.linspace(-60, 0, 800))      # e^(t/4M) while the star sits at r0
+    Us = np.concatenate([U[0] / grow, U])
+    Vs = np.concatenate([V[0] * grow, V])
+    sx, sy = to_penrose(Us, Vs, f)
+    far = np.geomspace(1e-12, 1e12, 600)
+    tx, ty = to_penrose(far[far > U[-1]], 1 / far[far > U[-1]], f)   # future singularity, leftward
+    bx, by = to_penrose(-far, -1 / far, f)                           # past singularity, rightward
+    ax.fill(np.concatenate([sx, tx, [-2], bx]), np.concatenate([sy, ty, [0], by]),
+            color=INK, alpha=0.22, lw=0)
+    ax.plot(sx, sy, color=BODY, lw=2.2)
+    label(ax, -0.6, 0, "inside the star", fontsize=9)
+    label(ax, 1.42, 0.0, "outside", fontsize=9)
+    label(ax, 0.3, 0.76, "black hole", fontsize=9)
+    fig.tight_layout()
+    return fig
 
-The radius comes from `radius()`, which inverts `UV = (1 − r/2M) e^(r/2M)`.
-That equation has no inverse in elementary functions. The exact inverse is
-`r = 2M (1 + W(−UV/e))`, where `W` is the Lambert W function, but using it
-would mean loading scipy into the browser. The left side is monotonic in `r`,
-so bisection works instead:
+_collapse(3.0, compactify)
+```
 
-1. Bracket the answer between `r/2M = 0` and `60`.
-2. Evaluate at the midpoint.
-3. Keep whichever half contains the root.
+The blue curve is the surface of a star that sits at $r_0 = 3M$ and then
+collapses. The grey area is inside the star, where the geometry is something
+else and the diagram does not apply. What remains is the outside, a piece of
+the black hole, and a piece of the future singularity. The white hole, the
+other universe and the bridge all lay in the part that has been removed.
 
-Each round halves the bracket, so 80 rounds shrink it by `2⁻⁸⁰`, well past
-machine precision. Run on numpy arrays, this solves every point on the slice
-at once.
+The rest of the extended structure fails for a different reason, which is that
+it is unstable. Matter falling toward a white hole collects just outside its
+horizon with ever-growing energy, and the white hole collapses into a black
+hole. Radiation falling into a charged or rotating black hole is blueshifted
+without limit at the inner horizon, and calculations of its effect find the
+inner horizon turning into a singularity of its own, a process called mass
+inflation, which cuts the tower off at its first storey.
 
-## Charged and rotating black holes
+What is left of the diagram for a real black hole is its upper right: an
+exterior, a horizon that the infalling probe crosses in finite time and that no
+outside observer ever sees crossed, and a singularity in the probe's future.
+The full diagram is the exact solution of Einstein's equations that those
+pieces were cut from.
 
-Add electric charge (the Reissner–Nordström solution) or spin (the Kerr
-solution) and the extended diagram doesn't close off at a singularity. Inside
-the black hole there is a second, inner horizon. Past it, the singularity is a
-vertical line, not a horizontal one, so it's possible to avoid it. Continuing
-the solution takes you out through a white hole into a *new* exterior universe.
-That universe has its own black hole, which leads to another, and the diagram
-repeats upward without end: an infinite chain of universes, each reachable from
-the one before it.
+## Sources
 
-## Which parts are real
+None of the mathematics here is original. The cycloid solution for radial
+free fall, the Kruskal–Szekeres coordinates and the picture of the bridge
+opening and pinching off follow the standard treatment in Misner, Thorne and
+Wheeler, *Gravitation* (1973), chapters 25 and 31. The conformal
+compactification with the arctangent, and the conformal diagrams for charged
+and rotating black holes, follow Sean Carroll's
+[Lecture Notes on General Relativity](https://arxiv.org/abs/gr-qc/9712019) and
+Hawking and Ellis, *The Large Scale Structure of Space-Time* (1973).
 
-Almost none of the extended structure describes black holes that actually
-exist.
+The original papers:
 
-- **A black hole formed from a collapsing star has no white hole and no other
-  universe.** The star's surface cuts across the diagram, and the region inside
-  the star is ordinary matter, not vacuum. Only our universe, the black hole
-  and the future singularity survive. Everything else on the left and bottom of
-  the diagram is replaced.
-- **White holes are unstable.** Matter falling toward one piles up just outside
-  its horizon with ever-increasing energy, and the white hole collapses into a
-  black hole.
-- **The inner horizons of charged and rotating holes are unstable too.**
-  Radiation falling in gets blueshifted without limit at the inner horizon. In
-  the calculations, this turns the inner horizon into a singularity of its own
-  ("mass inflation"), which cuts off the chain of universes.
-
-The full Schwarzschild diagram is an exact solution of Einstein's equations
-taken to its logical end. It shows what the theory permits, not what nature
-built.
-
-## A note on shape
-
-If you changed `compactify` earlier, look at the singularities. With `arctan`
-they're flat, because `arctan(U) + arctan(1/U) = π/2`, so the curve `UV = 1`
-lands on a straight line. Other functions bend them. The shape of a Penrose
-diagram is a drawing convention. What counts as physics is what stays fixed:
-which lines are at 45°, and which regions can send signals to which.
+- M. D. Kruskal, [Maximal extension of Schwarzschild metric](https://doi.org/10.1103/PhysRev.119.1743), *Physical Review* 119, 1743 (1960), and G. Szekeres, On the singularities of a Riemannian manifold, *Publicationes Mathematicae Debrecen* 7, 285 (1960).
+- R. Penrose, [Asymptotic properties of fields and space-times](https://doi.org/10.1103/PhysRevLett.10.66), *Physical Review Letters* 10, 66 (1963).
+- A. Einstein and N. Rosen, [The particle problem in the general theory of relativity](https://doi.org/10.1103/PhysRev.48.73), *Physical Review* 48, 73 (1935).
+- R. W. Fuller and J. A. Wheeler, [Causality and multiply connected space-time](https://doi.org/10.1103/PhysRev.128.919), *Physical Review* 128, 919 (1962), which showed that the throat closes too fast to cross.
+- J. R. Oppenheimer and H. Snyder, [On continued gravitational contraction](https://doi.org/10.1103/PhysRev.56.455), *Physical Review* 56, 455 (1939), for the collapsing ball of dust.
+- D. M. Eardley, [Death of white holes in the early universe](https://doi.org/10.1103/PhysRevLett.33.442), *Physical Review Letters* 33, 442 (1974).
+- E. Poisson and W. Israel, [Internal structure of black holes](https://doi.org/10.1103/PhysRevD.41.1796), *Physical Review D* 41, 1796 (1990), for mass inflation.

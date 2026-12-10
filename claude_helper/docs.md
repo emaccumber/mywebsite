@@ -291,3 +291,10 @@ import marimoRuntimeUrl from "@marimo-team/mdx-marimo/element/auto?url";
 ### Styling
 - Theme follows the `dark` class on `<html>` automatically (`auto` mode).
 - Override with `--marimo-island-*` CSS custom properties (background, foreground, accent, border, ...).
+
+## Math in MDX (remark-math + rehype-katex)
+
+- `astro.config.mjs` runs `remarkMath` before `remarkMarimo` and `rehypeKatex` as a rehype plugin, so `$...$` and `$$...$$` in MDX prose are typeset at build time. LaTeX braces are safe inside the dollars.
+- A page that uses math imports the stylesheet once: `import "katex/dist/katex.min.css";`
+- The `katex` dependency must stay on the same minor version that `rehype-katex` depends on (0.16.x). A newer stylesheet against older HTML renders superscripts and fractions at the wrong size.
+- Outside math, MDX still treats `{` and `<` as JSX, so keep inequalities and set braces inside `$...$`.

@@ -136,6 +136,16 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
     text-align: left;
   }
 
+  .content :global(.katex) {
+    font-size: 1.05em;
+  }
+
+  .content :global(.katex-display) {
+    margin: 1.25rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
   .content :global(strong) {
     font-weight: 600;
   }
