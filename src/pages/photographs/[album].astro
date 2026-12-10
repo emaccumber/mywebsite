@@ -67,7 +67,6 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
   }
 
   .album-container {
-    min-height: calc(100vh - 120px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -110,9 +109,10 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
     min-height: 1rem;
   }
 
+  /* Side margins keep long text clear of the nav arrows in the bottom corners */
   .album-description {
     max-width: 800px;
-    margin-top: 3rem;
+    margin: 3rem 4rem 0;
     text-align: center;
     color: var(--text-secondary);
     font-size: 0.8rem;
@@ -121,6 +121,10 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
   @media (max-width: 768px) {
     .album-page-wrapper {
       margin: 0 -1.5rem;
+    }
+
+    .album-description {
+      margin-inline: 2.5rem;
     }
 
     .photo-frame {
