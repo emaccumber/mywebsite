@@ -15,6 +15,7 @@ export const films = [
     slug: '16mm-project',
     name: 'Lakeview / Hyde Park',
     type: 'moving-album',
+    subtitle: '2020',
     videos: [
       { caption: 'a place to run, washington park' },
       { caption: 'view from behind my childhood house, lakeview' },
