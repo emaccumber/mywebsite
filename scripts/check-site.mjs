@@ -11,8 +11,8 @@ import { albums } from '../src/data/albums.js';
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const MEDIA_HOST = 'https://f004.backblazeb2.com/';
 // Album pages load photos 2..N from their script, so they don't appear in the HTML
-const albumPhotoUrl = (slug, n) =>
-  `${MEDIA_HOST}file/ethan-site-media/images/photographs/${slug}/${n}.webp`;
+const albumPhotoUrl = (slug, n, ext = 'webp') =>
+  `${MEDIA_HOST}file/ethan-site-media/images/photographs/${slug}/${n}.${ext}`;
 
 const failures = [];
 
@@ -60,7 +60,7 @@ for (const page of pages) {
 }
 
 for (const album of albums) {
-  album.photos.forEach((_, i) => mediaUrls.add(albumPhotoUrl(album.slug, i + 1)));
+  album.photos.forEach((_, i) => mediaUrls.add(albumPhotoUrl(album.slug, i + 1, album.format)));
 }
 
 // HEAD requests, a few at a time, so nothing is downloaded
