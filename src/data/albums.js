@@ -10,7 +10,11 @@ export const albums = [
     hidden: true, // Not listed on /photographs/; only reachable by URL
     format: 'jpg', // HDR JPEGs made with scripts/heic_to_hdr_jpg.swift (WebP would drop the HDR)
     photos: [
+      { caption: 'Central Park, New York, 2022' },
+      { caption: 'Chicago, Illinois, 2023' },
+      { caption: 'New York, 2023' },
       { caption: 'Central Park, New York, 2024' },
+      { caption: 'Alpine, Texas, 2025' },
       { caption: 'Provincetown, Massachusetts, 2026' }
     ]
   },
