@@ -6,7 +6,7 @@ import { albums } from '../data/albums.js';
 const pageTitle = "Photographs";
 
 // Transform album data for display
-const albumsWithThumbnails = albums.map(album => ({
+const albumsWithThumbnails = albums.filter(album => !album.hidden).map(album => ({
   ...album,
   thumbnail: `https://f004.backblazeb2.com/file/ethan-site-media/images/photographs/${album.slug}/${album.thumbnailPhoto || 1}.jpg`,
   photoCount: album.photos.length

@@ -7,10 +7,11 @@ import { albums } from '../../data/albums.js';
 export async function getStaticPaths() {
   return Promise.all(albums.map(async album => {
     const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photographs/${album.slug}`;
+    const ext = album.format || 'webp';
     // Read each photo's shape at build time so its space is reserved before it loads
     const photos = await Promise.all(album.photos.map(async (photo, i) => {
       try {
-        const { width, height } = await inferRemoteSize(`${baseUrl}/${i + 1}.webp`);
+        const { width, height } = await inferRemoteSize(`${baseUrl}/${i + 1}.${ext}`);
         return { ...photo, ratio: `${width} / ${height}` };
       } catch {
         return photo;
@@ -23,13 +24,14 @@ export async function getStaticPaths() {
         displayName: album.name,
         totalPhotos: album.photos.length,
         photos,
-        albumDescription: album.albumDescription
+        albumDescription: album.albumDescription,
+        ext
       }
     };
   }));
 }
 
-const { albumName, displayName, totalPhotos, photos, albumDescription } = Astro.props;
+const { albumName, displayName, totalPhotos, photos, albumDescription, ext } = Astro.props;
 const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photographs/${albumName}`;
 ---
 
@@ -40,7 +42,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
         <div class="photo-frame" style={photos[0]?.ratio && `--ratio: ${photos[0].ratio}`}>
           <img 
             id="current-photo" 
-            src={`${baseUrl}/1.webp`}
+            src={`${baseUrl}/1.${ext}`}
             alt={`${displayName} - Photo 1`}
             data-current="1"
             loading="eager"
@@ -137,7 +139,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
   }
 </style>
 
-<script define:vars={{ baseUrl, totalPhotos, photos }}>
+<script define:vars={{ baseUrl, totalPhotos, photos, ext }}>
   document.addEventListener('DOMContentLoaded', () => {
     const img = document.getElementById('current-photo');
     const prevBtn = document.getElementById('prev-btn');
@@ -150,7 +152,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
     function preloadImage(index) {
       if (index > 0 && index <= totalPhotos && !preloadedImages.has(index)) {
         const img = new Image();
-        img.src = `${baseUrl}/${index}.webp`;
+        img.src = `${baseUrl}/${index}.${ext}`;
         preloadedImages.add(index);
       }
     }
@@ -165,7 +167,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       if (index < 1 || index > totalPhotos) return;
       
       currentIndex = index;
-      img.src = `${baseUrl}/${index}.webp`;
+      img.src = `${baseUrl}/${index}.${ext}`;
       img.alt = `Photo ${index}`;
       img.dataset.current = index.toString();
       img.parentElement.style.setProperty('--ratio', photos[index - 1]?.ratio || '');

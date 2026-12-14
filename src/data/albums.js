@@ -3,6 +3,18 @@
 
 export const albums = [
   {
+    slug: 'phone',
+    name: 'Phone',
+    thumbnailPhoto: 1,
+    albumDescription: '',
+    hidden: true, // Not listed on /photographs/; only reachable by URL
+    format: 'jpg', // HDR JPEGs made with scripts/heic_to_hdr_jpg.swift (WebP would drop the HDR)
+    photos: [
+      { caption: 'Central Park, New York, 2024' },
+      { caption: 'Provincetown, Massachusetts, 2026' }
+    ]
+  },
+  {
     slug: 'marfa',
     name: 'Marfa',
     thumbnailPhoto: 10,
