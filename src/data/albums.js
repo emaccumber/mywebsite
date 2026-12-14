@@ -12,9 +12,9 @@ export const albums = [
     photos: [
       { caption: 'Central Park, New York, 2022' },
       { caption: 'Chicago, Illinois, 2023' },
-      { caption: 'New York, 2023' },
-      { caption: 'Central Park, New York, 2024' },
-      { caption: 'Alpine, Texas, 2025' },
+      { caption: 'Harlem, New York, 2023' },
+      { caption: '110th Street, New York, 2024' },
+      { caption: 'Near Alpine, Texas, 2025' },
       { caption: 'Provincetown, Massachusetts, 2026' }
     ]
   },
