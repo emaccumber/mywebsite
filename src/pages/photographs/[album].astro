@@ -10,11 +10,14 @@ export async function getStaticPaths() {
     const ext = album.format || 'webp';
     // Read each photo's shape at build time so its space is reserved before it loads
     const photos = await Promise.all(album.photos.map(async (photo, i) => {
+      const n = photo.file ?? i + 1;
+      const src = `${baseUrl}/${n}.${ext}`;
+      const thumb = `${baseUrl}/thumbs/${n}.${ext}`;
       try {
-        const { width, height } = await inferRemoteSize(`${baseUrl}/${i + 1}.${ext}`);
-        return { ...photo, ratio: `${width} / ${height}` };
+        const { width, height } = await inferRemoteSize(src);
+        return { ...photo, src, thumb, ratio: `${width} / ${height}` };
       } catch {
-        return photo;
+        return { ...photo, src, thumb };
       }
     }));
     return {
@@ -22,27 +25,37 @@ export async function getStaticPaths() {
       props: {
         albumName: album.slug,
         displayName: album.name,
-        totalPhotos: album.photos.length,
+        totalPhotos: photos.length,
         photos,
         albumDescription: album.albumDescription,
-        ext
+        cameraRoll: !!album.cameraRoll
       }
     };
   }));
 }
 
-const { albumName, displayName, totalPhotos, photos, albumDescription, ext } = Astro.props;
-const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photographs/${albumName}`;
+const { displayName, totalPhotos, photos, albumDescription, cameraRoll } = Astro.props;
 ---
 
 <BaseLayout pageTitle={`${displayName} - Photographs`} preconnectMedia>
   <div class="album-page-wrapper">
-    <div class="album-container">
+    {cameraRoll && (
+      <div class="camera-roll" id="camera-roll">
+        {photos.map((photo, i) => (
+          <button class="roll-tile" data-index={i + 1} aria-label={`Open photo ${i + 1}`}>
+            <img src={photo.thumb} alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" />
+          </button>
+        ))}
+      </div>
+    )}
+
+    <div class="album-container" id="viewer" hidden={cameraRoll}>
+      {cameraRoll && <button class="roll-back" id="roll-back" aria-label="Back to all photos">&lt;&lt;&lt;</button>}
       <div class="photo-viewer">
         <div class="photo-frame" style={photos[0]?.ratio && `--ratio: ${photos[0].ratio}`}>
           <img 
             id="current-photo" 
-            src={`${baseUrl}/1.${ext}`}
+            src={cameraRoll ? undefined : photos[0]?.src}
             alt={`${displayName} - Photo 1`}
             data-current="1"
             loading="eager"
@@ -73,6 +86,68 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
     flex-direction: column;
     align-items: center;
     padding: 0.75rem 0.5rem;
+  }
+
+  .album-container[hidden],
+  .camera-roll[hidden] {
+    display: none;
+  }
+
+  /* Phone-style camera roll: square crops touching with a hairline gap */
+  .camera-roll {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0.75rem 0.5rem;
+  }
+
+  .roll-tile {
+    display: block;
+    aspect-ratio: 1;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .roll-tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  .roll-tile img.loaded {
+    opacity: 1;
+  }
+
+  /* Above the prev arrow's large click area (GalleryNav, z-index 10) */
+  .roll-back {
+    position: relative;
+    z-index: 11;
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 0 0.5rem 1rem;
+    font-family: inherit;
+    font-size: 1rem;
+    color: var(--link-color);
+    cursor: pointer;
+  }
+
+  .roll-back:hover {
+    color: var(--link-hover);
+  }
+
+  @media (max-width: 1024px) {
+    .camera-roll {
+      grid-template-columns: repeat(4, 1fr);
+    }
   }
 
   .photo-viewer {
@@ -130,6 +205,11 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       margin-inline: 2.5rem;
     }
 
+    .camera-roll {
+      grid-template-columns: repeat(3, 1fr);
+      padding-inline: 0;
+    }
+
     .photo-frame {
       width: min(100%, calc(50vh * var(--ratio)));
     }
@@ -140,7 +220,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
   }
 </style>
 
-<script define:vars={{ baseUrl, totalPhotos, photos, ext }}>
+<script define:vars={{ totalPhotos, photos, cameraRoll }}>
   document.addEventListener('DOMContentLoaded', () => {
     let img = document.getElementById('current-photo');
     const prevBtn = document.getElementById('prev-btn');
@@ -149,7 +229,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
     let currentIndex = 1;
     // Each photo's <img> is kept and reused, so a photo downloads once and
     // shows without a second request (Safari re-downloads on every src change)
-    const loadedImages = new Map([[1, img]]);
+    const loadedImages = new Map(cameraRoll ? [] : [[1, img]]);
 
     // Start loading a photo (if it isn't already) and return its <img>
     function loadImage(index) {
@@ -157,7 +237,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       if (!loadedImages.has(index)) {
         const el = new Image();
         el.alt = `Photo ${index}`;
-        el.src = `${baseUrl}/${index}.${ext}`;
+        el.src = photos[index - 1].src;
         loadedImages.set(index, el);
       }
       return loadedImages.get(index);
@@ -173,7 +253,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
     async function updatePhoto(index) {
       if (index < 1 || index > totalPhotos) return;
 
-      const step = index > currentIndex ? 1 : -1;
+      const step = index >= currentIndex ? 1 : -1;
       currentIndex = index;
       updateButtons(index);
 
@@ -205,8 +285,48 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       }
     }
 
-    // Preload first few images on load
-    preloadAdjacent(1);
+    // Camera roll: the grid shows first; tapping a tile opens it in the viewer
+    const roll = document.getElementById('camera-roll');
+    const viewer = document.getElementById('viewer');
+    const isViewerOpen = () => !viewer.hidden;
+
+    if (cameraRoll) {
+      // Otherwise going back restores the old scroll position over ours
+      history.scrollRestoration = 'manual';
+      roll.addEventListener('click', (e) => {
+        const tile = e.target.closest('.roll-tile');
+        if (!tile) return;
+        // A history entry so the browser back button returns to the grid
+        history.pushState({ viewer: true }, '');
+        roll.hidden = true;
+        viewer.hidden = false;
+        window.scrollTo(0, 0);
+        // Show the (already loaded) thumbnail at once; updatePhoto swaps in the full photo
+        const index = Number(tile.dataset.index);
+        const placeholder = new Image();
+        placeholder.src = photos[index - 1].thumb;
+        img.replaceWith(placeholder);
+        img = placeholder;
+        img.parentElement.style.setProperty('--ratio', photos[index - 1]?.ratio || '');
+        caption.textContent = photos[index - 1]?.caption || '';
+        updatePhoto(index);
+      });
+
+      // Back to the grid, scrolled to the photo last viewed
+      const closeViewer = () => {
+        viewer.hidden = true;
+        roll.hidden = false;
+        roll.querySelector(`[data-index="${currentIndex}"]`).scrollIntoView({ block: 'center' });
+      };
+      window.addEventListener('popstate', () => { if (isViewerOpen()) closeViewer(); });
+      document.getElementById('roll-back').addEventListener('click', () => history.back());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isViewerOpen()) history.back();
+      });
+    } else {
+      // Preload first few images on load
+      preloadAdjacent(1);
+    }
 
     // Button navigation
     prevBtn.addEventListener('click', () => {
@@ -224,6 +344,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
 
     // Keyboard navigation
     document.addEventListener('keydown', (e) => {
+      if (!isViewerOpen()) return;
       if (e.key === 'ArrowLeft' && currentIndex > 1) {
         updatePhoto(currentIndex - 1);
       } else if (e.key === 'ArrowRight' && currentIndex < totalPhotos) {
