@@ -163,15 +163,17 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       return loadedImages.get(index);
     }
 
-    // Preload adjacent images
-    function preloadAdjacent(index) {
-      loadImage(index - 1);
-      loadImage(index + 1);
+    // Preload adjacent images, then one further in the direction of travel (step)
+    function preloadAdjacent(index, step = 1) {
+      loadImage(index - step);
+      // Chained so the further photo never competes with the nearer one
+      loadImage(index + step)?.decode().then(() => loadImage(index + 2 * step), () => {});
     }
 
     async function updatePhoto(index) {
       if (index < 1 || index > totalPhotos) return;
 
+      const step = index > currentIndex ? 1 : -1;
       currentIndex = index;
       updateButtons(index);
 
@@ -186,7 +188,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       img.parentElement.style.setProperty('--ratio', photos[index - 1]?.ratio || '');
       caption.textContent = photos[index - 1]?.caption || '';
 
-      preloadAdjacent(index);
+      preloadAdjacent(index, step);
     }
 
     function updateButtons(index) {
