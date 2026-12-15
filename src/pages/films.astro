@@ -22,7 +22,7 @@ const filmsWithThumbnails = await Promise.all(films.map(async film => {
 <BaseLayout pageTitle={pageTitle} preconnectMedia="anonymous">
 	<div class="films-grid">
 		{filmsWithThumbnails.map((film, index) => (
-			<a href={`/films/${film.slug}/`} class="film-card">
+			<a href={`/films/${film.slug}/`} class="film-card" data-astro-prefetch>
 				<div class="film-thumbnail-container" style={film.ratio && `--ratio: ${film.ratio}`}>
 					<Picture
 						class="film-thumbnail-image"
