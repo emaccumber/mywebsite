@@ -3,33 +3,6 @@
 
 export const albums = [
   {
-    slug: 'phone',
-    name: 'Phone',
-    thumbnailPhoto: 7, // File number: the Evanston sunset
-    albumDescription: '',
-    format: 'jpg', // HDR JPEGs made with scripts/heic_to_hdr_jpg.swift (WebP would drop the HDR)
-    cameraRoll: true, // Opens as a grid of thumbnails (thumbs/1.jpg, ...); tapping one opens the viewer
-    // Oldest first. `file` is the photo's number on Backblaze (files are numbered in upload order)
-    photos: [
-      { file: 7, caption: 'Evanston, Illinois, 2013' },
-      { file: 1, caption: 'Central Park, New York, 2022' },
-      { file: 8, caption: 'Bushwick, New York, 2022' },
-      { file: 9, caption: 'Paris, France, 2023' },
-      { file: 2, caption: 'Chicago, Illinois, 2023' },
-      { file: 3, caption: 'Harlem, New York, 2023' },
-      { file: 10, caption: 'Near Mexico City, Mexico, 2023' },
-      { file: 4, caption: '110th Street, New York, 2024' },
-      { file: 11, caption: 'Park Slope, New York, 2024' },
-      { file: 12, caption: 'Park Slope, New York, 2024' },
-      { file: 13, caption: 'Rawdon, Quebec, 2025' },
-      { file: 5, caption: 'Near Alpine, Texas, 2025' },
-      { file: 14, caption: 'Norridge, Illinois, 2025' },
-      { file: 15, caption: 'Baltimore, Maryland, 2025' },
-      { file: 6, caption: 'Provincetown, Massachusetts, 2026' },
-      { file: 16, caption: 'Coxsackie, New York, 2026' }
-    ]
-  },
-  {
     slug: 'marfa',
     name: 'Marfa',
     thumbnailPhoto: 10,
@@ -127,6 +100,33 @@ export const albums = [
       { caption: 'Chiara\'s Birthday, France, 2024' },
       { caption: 'Chiara\'s Birthday, France, 2024' },
       { caption: 'Chiara\'s Birthday, France, 2024' }
+    ]
+  },
+  {
+    slug: 'phone',
+    name: 'Phone',
+    thumbnailPhoto: 7, // File number: the Evanston sunset
+    albumDescription: '',
+    format: 'jpg', // HDR JPEGs made with scripts/heic_to_hdr_jpg.swift (WebP would drop the HDR)
+    cameraRoll: true, // Opens as a grid of thumbnails (thumbs/1.jpg, ...); tapping one opens the viewer
+    // Oldest first. `file` is the photo's number on Backblaze (files are numbered in upload order)
+    photos: [
+      { file: 7, caption: 'Evanston, Illinois, 2013' },
+      { file: 1, caption: 'Central Park, New York, 2022' },
+      { file: 8, caption: 'Bushwick, New York, 2022' },
+      { file: 9, caption: 'Paris, France, 2023' },
+      { file: 2, caption: 'Chicago, Illinois, 2023' },
+      { file: 3, caption: 'Harlem, New York, 2023' },
+      { file: 10, caption: 'Near Mexico City, Mexico, 2023' },
+      { file: 4, caption: '110th Street, New York, 2024' },
+      { file: 11, caption: 'Park Slope, New York, 2024' },
+      { file: 12, caption: 'Park Slope, New York, 2024' },
+      { file: 13, caption: 'Rawdon, Quebec, 2025' },
+      { file: 5, caption: 'Near Alpine, Texas, 2025' },
+      { file: 14, caption: 'Norridge, Illinois, 2025' },
+      { file: 15, caption: 'Baltimore, Maryland, 2025' },
+      { file: 6, caption: 'Provincetown, Massachusetts, 2026' },
+      { file: 16, caption: 'Coxsackie, New York, 2026' }
     ]
   },
   // Add more albums here following the same structure:
