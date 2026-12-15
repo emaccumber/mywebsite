@@ -43,7 +43,7 @@ const { displayName, totalPhotos, photos, albumDescription, cameraRoll } = Astro
       <div class="camera-roll" id="camera-roll">
         {photos.map((photo, i) => (
           <button class="roll-tile" data-index={i + 1} aria-label={`Open photo ${i + 1}`}>
-            <img src={photo.thumb} alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" />
+            <img src={photo.thumb} alt="" loading="lazy" decoding="async" />
           </button>
         ))}
       </div>
@@ -293,6 +293,18 @@ const { displayName, totalPhotos, photos, albumDescription, cameraRoll } = Astro
     if (cameraRoll) {
       // Otherwise going back restores the old scroll position over ours
       history.scrollRestoration = 'manual';
+
+      // Fade each tile in once its thumbnail is ready. Checks thumbnails that finished
+      // before this ran too, and retries a failed download once (else the tile stays blank)
+      const reveal = (el) => { if (el.complete && el.naturalWidth) el.classList.add('loaded'); };
+      roll.querySelectorAll('img').forEach(reveal);
+      roll.addEventListener('load', (e) => reveal(e.target), true);
+      roll.addEventListener('error', (e) => {
+        const el = e.target;
+        if (el.dataset.retried) return;
+        el.dataset.retried = 'true';
+        setTimeout(() => { el.src += '?retry'; }, 1000);
+      }, true);
       roll.addEventListener('click', (e) => {
         const tile = e.target.closest('.roll-tile');
         if (!tile) return;
