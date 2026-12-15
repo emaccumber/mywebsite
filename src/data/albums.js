@@ -5,9 +5,8 @@ export const albums = [
   {
     slug: 'phone',
     name: 'Phone',
-    thumbnailPhoto: 1,
+    thumbnailPhoto: 7, // File number: the Evanston sunset
     albumDescription: '',
-    hidden: true, // Not listed on /photographs/; only reachable by URL
     format: 'jpg', // HDR JPEGs made with scripts/heic_to_hdr_jpg.swift (WebP would drop the HDR)
     cameraRoll: true, // Opens as a grid of thumbnails (thumbs/1.jpg, ...); tapping one opens the viewer
     // Oldest first. `file` is the photo's number on Backblaze (files are numbered in upload order)
