@@ -92,7 +92,8 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
     aspect-ratio: var(--ratio);
   }
 
-  #current-photo {
+  /* :global because navigation swaps in <img> elements created by the script */
+  .photo-frame :global(img) {
     display: block;
     width: 100%;
     height: 100%;
@@ -133,7 +134,7 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       width: min(100%, calc(50vh * var(--ratio)));
     }
 
-    #current-photo {
+    .photo-frame :global(img) {
       max-height: 50vh;
     }
   }
@@ -141,42 +142,54 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
 
 <script define:vars={{ baseUrl, totalPhotos, photos, ext }}>
   document.addEventListener('DOMContentLoaded', () => {
-    const img = document.getElementById('current-photo');
+    let img = document.getElementById('current-photo');
     const prevBtn = document.getElementById('prev-btn');
     const nextBtn = document.getElementById('next-btn');
     const caption = document.getElementById('photo-caption');
     let currentIndex = 1;
-    const preloadedImages = new Set();
+    // Each photo's <img> is kept and reused, so a photo downloads once and
+    // shows without a second request (Safari re-downloads on every src change)
+    const loadedImages = new Map([[1, img]]);
 
-    // Preload an image
-    function preloadImage(index) {
-      if (index > 0 && index <= totalPhotos && !preloadedImages.has(index)) {
-        const img = new Image();
-        img.src = `${baseUrl}/${index}.${ext}`;
-        preloadedImages.add(index);
+    // Start loading a photo (if it isn't already) and return its <img>
+    function loadImage(index) {
+      if (index < 1 || index > totalPhotos) return;
+      if (!loadedImages.has(index)) {
+        const el = new Image();
+        el.alt = `Photo ${index}`;
+        el.src = `${baseUrl}/${index}.${ext}`;
+        loadedImages.set(index, el);
       }
+      return loadedImages.get(index);
     }
 
     // Preload adjacent images
     function preloadAdjacent(index) {
-      preloadImage(index - 1);
-      preloadImage(index + 1);
+      loadImage(index - 1);
+      loadImage(index + 1);
     }
 
-    function updatePhoto(index) {
+    async function updatePhoto(index) {
       if (index < 1 || index > totalPhotos) return;
-      
+
       currentIndex = index;
-      img.src = `${baseUrl}/${index}.${ext}`;
-      img.alt = `Photo ${index}`;
-      img.dataset.current = index.toString();
+      updateButtons(index);
+
+      // Keep the current photo up until the next one is ready to paint, then
+      // swap photo, frame shape and caption together
+      const next = loadImage(index);
+      await next.decode().catch(() => loadedImages.delete(index)); // failed: retry on next visit
+      if (currentIndex !== index) return; // a later click took over
+
+      img.replaceWith(next);
+      img = next;
       img.parentElement.style.setProperty('--ratio', photos[index - 1]?.ratio || '');
-      
-      // Update caption
-      const photoCaption = photos[index - 1]?.caption || '';
-      caption.textContent = photoCaption;
-      
-      // Update button states
+      caption.textContent = photos[index - 1]?.caption || '';
+
+      preloadAdjacent(index);
+    }
+
+    function updateButtons(index) {
       if (index === 1) {
         prevBtn.classList.add('disabled');
       } else {
@@ -188,9 +201,6 @@ const baseUrl = `https://f004.backblazeb2.com/file/ethan-site-media/images/photo
       } else {
         nextBtn.classList.remove('disabled');
       }
-      
-      // Preload adjacent images
-      preloadAdjacent(index);
     }
 
     // Preload first few images on load
