@@ -60,7 +60,11 @@ for (const page of pages) {
 }
 
 for (const album of albums) {
-  album.photos.forEach((_, i) => mediaUrls.add(albumPhotoUrl(album.slug, i + 1, album.format)));
+  album.photos.forEach((photo, i) => {
+    const file = photo.file ?? i + 1;
+    mediaUrls.add(albumPhotoUrl(album.slug, file, album.format));
+    if (album.cameraRoll) mediaUrls.add(albumPhotoUrl(album.slug, `thumbs/${file}`, album.format));
+  });
 }
 
 // HEAD requests, a few at a time, so nothing is downloaded
