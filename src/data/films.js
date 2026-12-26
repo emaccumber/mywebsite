@@ -30,15 +30,6 @@ export const films = [
     description: ''
   },
   {
-    slug: 'to-make-matters-worse',
-    name: 'To Make Matters Worse',
-    type: 'mux',
-    muxPlaybackId: 'Gvmd0001Edg0101gY8QS7jcbhWbw2uh01NZcX4BozHk7G6lE',
-    aspectRatio: '3840 / 2024',
-    subtitle: '2019',
-    description: `A comedy centered on an otherwise perfect date that gets derailed by one of the date's friends who impersonates a waiter.`
-  },
-  {
     slug: 'open-circuit-short-circuit',
     name: 'Open Circuit Short Circuit Test',
     type: 'mux',
@@ -52,6 +43,15 @@ export const films = [
 
 Film by Ethan MacCumber
 September 2023 at Hudson Wilder`
+  },
+  {
+    slug: 'to-make-matters-worse',
+    name: 'To Make Matters Worse',
+    type: 'mux',
+    muxPlaybackId: 'Gvmd0001Edg0101gY8QS7jcbhWbw2uh01NZcX4BozHk7G6lE',
+    aspectRatio: '3840 / 2024',
+    subtitle: '2019',
+    description: `A comedy centered on an otherwise perfect date that gets derailed by one of the date's friends who impersonates a waiter.`
   },
   // Example Mux film - uncomment and modify
   // {
