@@ -105,28 +105,31 @@ export const albums = [
   {
     slug: 'phone',
     name: 'Phone',
-    thumbnailPhoto: 7, // File number: the Evanston sunset
+    thumbnailPhoto: 'evanston-sunset-2013',
     albumDescription: '',
     format: 'jpg', // HDR JPEGs made with scripts/heic_to_hdr_jpg.swift (WebP would drop the HDR)
-    cameraRoll: true, // Opens as a grid of thumbnails (thumbs/1.jpg, ...); tapping one opens the viewer
-    // Oldest first. `file` is the photo's number on Backblaze (files are numbered in upload order)
+    cameraRoll: true, // Opens as a grid of thumbnails (thumbs/<file>.jpg); tapping one opens the viewer
+    // Oldest first. `file` is the photo's name on Backblaze, without .jpg: place-subject-year
     photos: [
-      { file: 7, caption: 'Evanston, Illinois, 2013' },
-      { file: 1, caption: 'Central Park, New York, 2022' },
-      { file: 8, caption: 'Bushwick, New York, 2022' },
-      { file: 9, caption: 'Paris, France, 2023' },
-      { file: 2, caption: 'Chicago, Illinois, 2023' },
-      { file: 3, caption: 'Harlem, New York, 2023' },
-      { file: 10, caption: 'Near Mexico City, Mexico, 2023' },
-      { file: 4, caption: '110th Street, New York, 2024' },
-      { file: 11, caption: 'Park Slope, New York, 2024' },
-      { file: 12, caption: 'Park Slope, New York, 2024' },
-      { file: 13, caption: 'Rawdon, Quebec, 2025' },
-      { file: 5, caption: 'Near Alpine, Texas, 2025' },
-      { file: 14, caption: 'Norridge, Illinois, 2025' },
-      { file: 15, caption: 'Baltimore, Maryland, 2025' },
-      { file: 6, caption: 'Provincetown, Massachusetts, 2026' },
-      { file: 16, caption: 'Coxsackie, New York, 2026' }
+      { file: 'evanston-sunset-2013', caption: 'Evanston, Illinois, 2013' },
+      { file: 'central-park-ducks-2022', caption: 'Central Park, New York, 2022' },
+      { file: 'bushwick-picnic-2022', caption: 'Bushwick, New York, 2022' },
+      { file: 'paris-dog-2023', caption: 'Paris, France, 2023' },
+      { file: 'chicago-bathtub-2023', caption: 'Chicago, Illinois, 2023' },
+      { file: 'silver-lake-chain-2023', caption: 'Silver Lake, Los Angeles, 2023' },
+      { file: 'fulton-street-cameras-2023', caption: 'Fulton Street, New York, 2023' },
+      { file: 'harlem-lanterns-2023', caption: 'Harlem, New York, 2023' },
+      { file: 'mexico-city-van-2023', caption: 'Near Mexico City, Mexico, 2023' },
+      { file: '110th-street-stairs-2024', caption: '110th Street, New York, 2024' },
+      { file: 'park-slope-fish-2024', caption: 'Park Slope, New York, 2024' },
+      { file: 'park-slope-rain-2024', caption: 'Park Slope, New York, 2024' },
+      { file: 'rawdon-snow-2025', caption: 'Rawdon, Quebec, 2025' },
+      { file: 'alpine-sunset-2025', caption: 'Near Alpine, Texas, 2025' },
+      { file: 'norridge-umbrellas-2025', caption: 'Norridge, Illinois, 2025' },
+      { file: 'baltimore-room-2025', caption: 'Baltimore, Maryland, 2025' },
+      { file: 'provincetown-lobster-2026', caption: 'Provincetown, Massachusetts, 2026' },
+      { file: 'cape-cod-marsh-2026', caption: 'Cape Cod, Massachusetts, 2026' },
+      { file: 'coxsackie-drive-in-2026', caption: 'Coxsackie, New York, 2026' }
     ]
   },
   // Add more albums here following the same structure:
